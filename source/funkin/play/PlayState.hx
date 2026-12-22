@@ -3052,6 +3052,13 @@ class PlayState extends MusicBeatSubState
 
       var notesInDirection:Array<NoteSprite> = notesByDirection[input.noteDirection];
 
+      // Flux Slice: ghost tapping propio (tocar sin una nota para tocar no castiga).
+      if (notesInDirection.length == 0 && flux.input.FluxInput.ghostTapping)
+      {
+        flux.input.FluxInput.ghostTap(playerStrumline, input.noteDirection);
+        continue;
+      }
+
       #if FEATURE_GHOST_TAPPING
       if ((!playerStrumline.mayGhostTap()) && notesInDirection.length == 0)
       #else
@@ -3076,15 +3083,16 @@ class PlayState extends MusicBeatSubState
     }
     else
     {
-      // Choose the first note, deprioritizing low priority notes.
-      var targetNote:Null<NoteSprite> = notesInDirection.find((note) -> !note.lowPriority);
-      if (targetNote == null) targetNote = notesInDirection[0];
+      // Flux Slice: la nota más temprana del carril, dejando las de baja prioridad para el final.
+      var targetNote:Null<NoteSprite> = flux.input.FluxInput.pickNote(notesInDirection);
       if (targetNote == null) continue;
 
       // Judge and hit the note.
       goodNoteHit(targetNote, input);
 
       notesInDirection.remove(targetNote);
+      // Flux Slice: las notas encimadas en el mismo carril se van con esta (sin contar un fallo).
+      flux.input.FluxInput.clearStackedNotes(targetNote, notesInDirection, playerStrumline);
 
       // Play the strumline animation.
       playerStrumline.playConfirm(input.noteDirection);
