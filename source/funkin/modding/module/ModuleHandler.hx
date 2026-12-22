@@ -45,6 +45,10 @@ class ModuleHandler
         trace('   Failed to instantiate module: ${moduleCls}');
       }
     }
+    #if FEATURE_PSYCH_LUA
+    // Flux Slice: el módulo que lleva los eventos de la canción a los scripts de Psych.
+    addToModuleCache(new flux.psych.lua.PsychScriptModule());
+    #end
     reorderModuleCache();
 
     trace('[MODULEHANDLER] Module cache loaded.');

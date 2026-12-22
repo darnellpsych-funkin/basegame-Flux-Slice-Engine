@@ -115,13 +115,43 @@ class PsychMods
    * Lee un JSON de un mod de Psych perdonando lo que Psych también perdona:
    * BOM, texto después de la última llave y comas de más antes de `}` o `]`.
    */
+  /**
+   * El color de la barra de vida de un personaje de Psych (`healthbar_colors`), o `null`.
+   */
+  public static function healthColor(character:Null<funkin.play.character.BaseCharacter>):Null<flixel.util.FlxColor>
+  {
+    if (character == null) return null;
+    @:privateAccess var data:Dynamic = character._data;
+    var psych:Dynamic = data == null ? null : Reflect.field(data, 'psych');
+    var colors:Null<Array<Dynamic>> = psych?.healthbar;
+    if (colors == null || colors.length < 3) return null;
+    return flixel.util.FlxColor.fromRGB(Std.int(float(colors[0], 255)), Std.int(float(colors[1], 255)), Std.int(float(colors[2], 255)));
+  }
+
+  /**
+   * Como en Psych, la barra de vida usa los colores del oponente (izquierda) y del jugador (derecha), si
+   * alguno es un personaje de Psych.
+   */
+  public static function applyHealthBarColors(game:funkin.play.PlayState):Void
+  {
+    var bar = game.healthBar;
+    var stage = game.currentStage;
+    if (bar == null || stage == null) return;
+    var left = healthColor(stage.getDad());
+    var right = healthColor(stage.getBoyfriend());
+    if (left == null && right == null) return;
+    bar.createFilledBar(left ?? Constants.COLOR_HEALTH_BAR_RED, right ?? Constants.COLOR_HEALTH_BAR_GREEN);
+    bar.updateBar();
+  }
+
   public static function parseJson(text:Null<String>):Dynamic
   {
     if (text == null) return null;
     var clean:String = text;
     if (clean.charCodeAt(0) == 0xFEFF) clean = clean.substr(1);
     clean = clean.trim();
-    var last:Int = clean.lastIndexOf('}');
+    // Lo que sobra después del final del JSON (un objeto `{...}` o una lista `[...]`).
+    var last:Int = clean.startsWith('[') ? clean.lastIndexOf(']') : clean.lastIndexOf('}');
     if (last != -1 && last < clean.length - 1) clean = clean.substr(0, last + 1);
     try
     {

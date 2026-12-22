@@ -154,13 +154,18 @@ class PsychEventSongEvent extends SongEvent
           if (value1.trim() != '') FunkinSound.playOnce(Paths.sound(value1.trim()), volume);
 
         default:
-          // Eventos de escenarios de Psych o con script: todavía no.
+          // Eventos de escenarios de Psych o con script (`custom_events/`): los ven los scripts abajo.
       }
     }
     catch (e)
     {
       trace(' PSYCH '.bold() + ' Error en el evento "$name": $e');
     }
+
+    #if FEATURE_PSYCH_LUA
+    // Como en Psych, los scripts reciben el evento después de que se hizo (`onEvent`).
+    flux.psych.lua.PsychPlay.instance?.callOnScripts('onEvent', [name, value1, value2, data.time]);
+    #end
   }
 
   /**
@@ -246,6 +251,11 @@ class PsychEventSongEvent extends SongEvent
     }
     stage.addCharacter(next, type);
     stage.refresh();
+    // Psych cambia los colores de la barra de vida con el personaje.
+    if (PlayState.instance != null) PsychMods.applyHealthBarColors(PlayState.instance);
+    #if FEATURE_PSYCH_LUA
+    flux.psych.lua.PsychPlay.instance?.characterChanged(type == DAD ? 'dad' : (type == GF ? 'gf' : 'bf'), newId);
+    #end
   }
 
   /**

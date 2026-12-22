@@ -461,6 +461,13 @@ class Project extends HXProject
   static final FEATURE_PSYCH_MODS:FeatureFlag = "FEATURE_PSYCH_MODS";
 
   /**
+   * `-DFEATURE_PSYCH_LUA`
+   * Flux Slice: if this flag is enabled, the `.lua` scripts of Psych Engine mods run with LuaJIT (linc_luajit),
+   * with Psych's Lua functions mapped onto the base game. See `source/flux/psych/lua`.
+   */
+  static final FEATURE_PSYCH_LUA:FeatureFlag = "FEATURE_PSYCH_LUA";
+
+  /**
    * `-DFEATURE_SCREENSHOTS`
    * If this flag is enabled, the game will support the screenshots feature.
    */
@@ -869,6 +876,9 @@ class Project extends HXProject
 
     // Flux Slice: Psych Engine mods need a real file system (desktop and mobile).
     FEATURE_PSYCH_MODS.apply(this, FEATURE_POLYMOD_MODS.isEnabled(this) && !isWeb());
+
+    // Flux Slice: Psych Engine Lua scripts (LuaJIT has builds for desktop and mobile).
+    FEATURE_PSYCH_LUA.apply(this, FEATURE_PSYCH_MODS.isEnabled(this) && (isDesktop() || isMobile()));
 
     // Video playback should be enabled on desktop, web, and mobile.
     FEATURE_VIDEO_PLAYBACK.apply(this, true);
@@ -1336,6 +1346,11 @@ class Project extends HXProject
     if (FEATURE_DISCORD_RPC.isEnabled(this))
     {
       addHaxelib('hxdiscord_rpc'); // Discord API
+    }
+
+    if (FEATURE_PSYCH_LUA.isEnabled(this))
+    {
+      addHaxelib('linc_luajit'); // Flux Slice: Lua scripts of Psych Engine mods
     }
 
     if (FEATURE_NEWGROUNDS.isEnabled(this))

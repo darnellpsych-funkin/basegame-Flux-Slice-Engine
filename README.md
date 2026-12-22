@@ -62,17 +62,48 @@ en Psych, y aparece en la lista de mods junto a los de V-Slice. Funciona donde e
   `school`, `tank`...) usan los de V-Slice.
 - **Semanas:** `weeks/*.json` en el Story Mode y en Freeplay (con `hideFreeplay`), con sus personajes del
   menú, el fondo y las imágenes de las dificultades nuevas.
+- **Barra de vida:** con los colores de los personajes de Psych (`healthbar_colors`).
 
-**Todavía no:** scripts Lua y HScript (`scripts/` y los de canciones, escenarios y personajes), eventos y
-tipos de nota con script (`custom_events/`, `custom_notetypes/`), diálogos, skins de notas y splashes
-del mod, los archivos sueltos en `mods/` (fuera de la carpeta de un mod) y el color de la barra de vida.
+### Scripts Lua de Psych (.lua)
+
+Los `.lua` de los mods de Psych corren con LuaJIT (en PC y en móvil), con las funciones y las llamadas
+de Psych Engine 1.0.4 sobre el juego base:
+
+- **Qué scripts corren:** los del mod de la canción y los de los mods con `"runsGlobally": true`, en el
+  orden de Psych: `scripts/`, `stages/<escenario>.lua`, `characters/<personaje>.lua`,
+  `custom_notetypes/<tipo>.lua`, `custom_events/<evento>.lua` y `data/<canción>/`.
+- **Funciones:** las 246 de Psych 1.0.4 existen (más `getGlobalFromScript` y `setGlobalFromScript` de la
+  0.6): sprites y textos (`makeLuaSprite`, `makeLuaText`...), `getProperty`/`setProperty` y las de
+  grupos y clases, tweens y timers, cámara, sonidos, puntaje y vida, teclado, mando y mouse, guardados,
+  archivos, shaders (`shaders/*.frag`), sub-estados propios y las funciones viejas.
+- **Llamadas:** `onCreate`, `onCreatePost`, `onUpdate`, `onUpdatePost`, `onStepHit`, `onBeatHit`,
+  `onSectionHit`, `onStartCountdown`, `onCountdownStarted`, `onCountdownTick`, `onSongStart`, `onEndSong`,
+  `onSpawnNote`, `goodNoteHit`, `opponentNoteHit` (también los pedazos de las notas largas), `noteMiss`,
+  `noteMissPress`, `onGhostTap`, `onKeyPress`, `onEvent`, `onEventPushed`, `onMoveCamera`, `onPause`,
+  `onResume`, `onGameOver`, `onGameOverStart`, `onGameOverConfirm`, `onRecalculateRating`,
+  `onTimerCompleted`, `onTweenCompleted`, `onSoundFinished` y `onDestroy`. `Function_Stop` cancela la
+  cuenta regresiva, el final de la canción, la pausa y el game over, como en Psych.
+- **Nombres de Psych:** `boyfriend`, `dad`, `gf`, `camGame`, `camHUD`, `camOther`, `healthBar`,
+  `iconP1`, `scoreTxt`, `defaultCamZoom`, `camZooming`, `songSpeed`, `strumLineNotes`, `playerStrums`,
+  `notes`, `unspawnNotes`... y las clases `ClientPrefs`, `PlayState`, `Conductor` y `GameOverSubstate`.
+- **Notas:** los campos de las notas de Psych (`noteType`, `ignoreNote`, `hitCausesMiss`, `noAnimation`,
+  `gfNote`, `animSuffix`, `texture`, `multAlpha`, `hitHealth`, `missHealth`...) se usan al tocar o
+  fallar la nota, y las notas siguen a sus flechas como en Psych, así andan los modcharts que mueven las
+  flechas.
+- Al reintentar, los scripts se cargan de nuevo (Psych reinicia todo).
+
+**Todavía no:** el HScript de Psych (los `.hx` y `runHaxeCode`), diálogos, atlas de Animate desde Lua
+(`makeFlxAnimateSprite`), skins de notas y splashes del mod (salvo la imagen de las notas con `texture`)
+y los archivos sueltos en `mods/` (fuera de la carpeta de un mod).
 
 ## Créditos de Flux Slice
 
 - **Friday Night Funkin'**: The Funkin' Crew (Apache 2.0). Este repo es su código con cambios.
 - **Psych Engine**: ShadowMario y su equipo (Apache 2.0). Los formatos de sus mods, las posiciones de
   sus escenarios, la cámara y lo que hacen sus eventos y tipos de nota se tomaron de Psych Engine 1.0.4
-  para que sus mods se vean y se jueguen igual; el código que los lee es nuevo.
+  para que sus mods se vean y se jueguen igual; el código que los lee es nuevo. Las funciones de sus scripts
+  Lua están adaptadas de su código (`psychlua/`) al juego base, con el aviso en cada archivo.
+- **LuaJIT** (Mike Pall, MIT) con **linc_luajit** (superpowers04 y otros, MIT): corren los scripts Lua.
 
 # Getting Started
 

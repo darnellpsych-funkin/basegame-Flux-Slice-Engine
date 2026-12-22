@@ -50,9 +50,54 @@ class PsychModFileSystem extends SysZipFileSystem
   var stageFiles:Map<String, Null<String>> = [];
   var jsonCache:Map<String, Dynamic> = [];
 
+  /**
+   * El sistema de archivos de los mods que usa el juego (para los scripts de Psych).
+   */
+  public static var current(default, null):Null<PsychModFileSystem> = null;
+
   public function new(params:ZipFileSystemParams)
   {
     super(params);
+    current = this;
+  }
+
+  /**
+   * El mod de Psych de una canción (el último que la tiene, como Polymod), o `null`.
+   */
+  public function modForSong(songId:String):Null<PsychMod>
+  {
+    ensureScanned();
+    var result:Null<PsychMod> = null;
+    for (mod in mods)
+    {
+      for (song in mod.songs)
+      {
+        if (song.id == songId) result = mod;
+      }
+    }
+    return result;
+  }
+
+  /**
+   * Los mods de Psych con `"runsGlobally": true` en su `pack.json` (sus scripts corren en todas las canciones).
+   */
+  public function globalMods():Array<PsychMod>
+  {
+    ensureScanned();
+    return mods.filter(mod -> mod.runsGlobally);
+  }
+
+  /**
+   * Un mod de Psych por el nombre de su carpeta.
+   */
+  public function modByDir(dir:String):Null<PsychMod>
+  {
+    ensureScanned();
+    for (mod in mods)
+    {
+      if (mod.dir == dir) return mod;
+    }
+    return null;
   }
 
   /**
@@ -297,6 +342,7 @@ class PsychModFileSystem extends SysZipFileSystem
     {
       mod.title = PsychMods.string(pack.name, mod.title);
       mod.description = PsychMods.string(pack.description, mod.description);
+      mod.runsGlobally = pack.runsGlobally == true;
     }
 
     // _polymod_meta.json y _polymod_icon.png
@@ -503,6 +549,11 @@ class PsychMod
   public var characters:Array<String> = [];
   public var stages:Array<String> = [];
   public var weeks:Array<PsychWeek> = [];
+
+  /**
+   * `"runsGlobally": true` en el `pack.json`: sus scripts corren en todas las canciones.
+   */
+  public var runsGlobally:Bool = false;
 
   public function new(dir:String, path:String)
   {

@@ -552,6 +552,10 @@ class BaseCharacter extends Bopper
     super.onNoteHit(event);
     // If another script cancelled the event, don't do anything.
     if (event.eventCanceled) return;
+    #if FEATURE_PSYCH_LUA
+    // Flux Slice: `noAnimation`, `gfNote` y `animSuffix` que pusieron los scripts de Psych en la nota.
+    if (flux.psych.lua.PsychPlay.instance != null && flux.psych.lua.PsychNotes.characterHit(this, event)) return;
+    #end
     curNoteKind = NoteKindManager.getNoteKind(event.note.noteData.kind);
 
     if (event.note.noteData.getMustHitNote() && characterType == BF)
@@ -608,6 +612,10 @@ class BaseCharacter extends Bopper
 
     // If another script cancelled the event, don't do anything.
     if (event.eventCanceled) return;
+    #if FEATURE_PSYCH_LUA
+    // Flux Slice: `noMissAnimation` y `gfNote` que pusieron los scripts de Psych en la nota.
+    if (flux.psych.lua.PsychPlay.instance != null && flux.psych.lua.PsychNotes.characterMiss(this, event)) return;
+    #end
 
     if (event.note.noteData.getMustHitNote() && characterType == BF)
     {

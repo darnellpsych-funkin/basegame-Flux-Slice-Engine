@@ -192,6 +192,13 @@
       "url": "https://github.com/FunkinCrew/lime"
     },
     {
+      "name": "linc_luajit",
+      "type": "git",
+      "dir": null,
+      "ref": "1906c4a96f6bb6df66562b3f24c62f4c5bba14a7",
+      "url": "https://github.com/superpowers04/linc_luajit"
+    },
+    {
       "name": "newgrounds",
       "type": "git",
       "dir": null,
