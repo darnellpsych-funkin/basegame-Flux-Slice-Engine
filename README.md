@@ -26,6 +26,18 @@ Fork del juego base de **Friday Night Funkin' 0.8.7** (The Funkin' Crew) de la f
 El juego queda igual que el original y se le agregan cosas extra. Lo que se agrega está en `source/flux/`,
 y los cambios en el código del juego están marcados con `// Flux Slice:`.
 
+## Input de Flux Slice
+
+- **Ghost tapping propio** (opción "Ghost Tapping" en Preferencias, activada por defecto): tocar una
+  flecha que no tiene una nota para tocar no castiga nada (ni vida, ni puntaje, ni sonido o animación de
+  fallo, y las voces siguen sonando). Funciona igual en PC y en móvil; sin la opción queda como el
+  juego original.
+- **La nota correcta:** cada tecla toca la nota más temprana de su carril (el juego tocaba la primera de
+  su lista interna, que en notas seguidas podía ser la de después). Las de baja prioridad, como las de
+  daño, quedan para el final.
+- **Notas encimadas:** si el chart tiene dos notas en el mismo carril y al mismo tiempo, al tocar una se
+  va también la otra, sin contar un fallo que no se podía evitar.
+
 ## Mods de Psych Engine
 
 El juego también carga mods hechos para **Psych Engine** (pensado para los de la 1.0.x; los de la 0.6 y
