@@ -939,6 +939,16 @@ class PlayState extends MusicBeatSubState
 
     FlxG.worldBounds.set(0, 0, FlxG.width, FlxG.height);
 
+    #if FEATURE_PSYCH_MODS
+    // Flux Slice: los colores de la barra de vida de los personajes de Psych.
+    flux.psych.PsychMods.applyHealthBarColors(this);
+    #end
+
+    #if FEATURE_PSYCH_LUA
+    // Flux Slice: los scripts de los mods de Psych (`onCreate`), con todo lo de la canción ya armado.
+    flux.psych.lua.PsychPlay.onPlayStateCreate(this);
+    #end
+
     // The song is loaded and in the process of starting.
     // This gets set back to false when the chart actually starts.
     startingSong = true;
@@ -947,6 +957,11 @@ class PlayState extends MusicBeatSubState
     // Songs with cutscenes should call event.cancel().
     // As long as they call `PlayState.instance.startCountdown()` later, the countdown will start.
     startCountdown();
+
+    #if FEATURE_PSYCH_LUA
+    // Flux Slice: `onCreatePost` de los scripts de Psych (en Psych va después de la cuenta regresiva).
+    flux.psych.lua.PsychPlay.onPlayStateCreatePost();
+    #end
 
     // Create the pause button.
     #if mobile
@@ -1334,6 +1349,11 @@ class PlayState extends MusicBeatSubState
     #if mobile
     if ((VideoCutscene.isPlaying() || isInCutscene) && !pauseButton.visible) pauseButton.visible = true;
     pauseCircle.visible = pauseButton.visible;
+    #end
+
+    #if FEATURE_PSYCH_LUA
+    // Flux Slice: `onUpdatePost` de los scripts de Psych.
+    flux.psych.lua.PsychPlay.onPlayStateUpdatePost(elapsed);
     #end
 
     justUnpaused = false;
@@ -2579,6 +2599,11 @@ class PlayState extends MusicBeatSubState
     // If Countdown.performCountdown returns false, then the countdown was canceled by a script.
     var result:Bool = Countdown.performCountdown();
     if (!result) return;
+
+    #if FEATURE_PSYCH_LUA
+    // Flux Slice: `onCountdownStarted` de los scripts de Psych.
+    flux.psych.lua.PsychPlay.onCountdownStarted();
+    #end
 
     isInCutscene = false;
 

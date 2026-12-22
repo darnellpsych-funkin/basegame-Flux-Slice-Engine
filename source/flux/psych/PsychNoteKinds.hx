@@ -171,7 +171,7 @@ class PsychHurtNoteKind extends NoteKind
   override public function onNoteHit(event:HitNoteScriptEvent):Void
   {
     var game:Null<PlayState> = PlayState.instance;
-    if (game == null || !event.note.noteData.getMustHitNote()) return;
+    if (event.eventCanceled || game == null || !event.note.noteData.getMustHitNote()) return;
     event.cancel();
     if (game.isBotPlayMode) return;
 

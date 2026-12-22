@@ -22,6 +22,10 @@ class PsychGameOver
     if (living == null || living.hasAnimation('firstDeath')) return living;
 
     var candidates:Array<String> = [];
+    #if FEATURE_PSYCH_LUA
+    // El personaje que eligió un script (`setPropertyFromClass('GameOverSubstate', 'characterName', ...)`).
+    if (flux.psych.lua.PsychStatics.PsychGameOverView.characterChanged) candidates.push(flux.psych.lua.PsychStatics.PsychGameOverView.characterName);
+    #end
     var songId:Null<String> = PlayState.instance?.currentSong?.id;
     var chartCharacter:Null<String> = songId == null ? null : PsychMods.gameOverChars.get(songId);
     if (chartCharacter != null) candidates.push(chartCharacter);

@@ -203,6 +203,11 @@ class GameOverSubState extends MusicBeatSubState
     {
       canInput = true;
     });
+
+    #if FEATURE_PSYCH_LUA
+    // Flux Slice: `onGameOverStart` de los scripts de Psych.
+    flux.psych.lua.PsychPlay.instance?.gameOverStarted();
+    #end
   }
 
   function setCameraTarget():Void

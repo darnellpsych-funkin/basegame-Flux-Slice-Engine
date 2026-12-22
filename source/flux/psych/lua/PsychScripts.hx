@@ -1,0 +1,230 @@
+package flux.psych.lua;
+
+#if FEATURE_PSYCH_LUA
+import flux.psych.PsychModFileSystem;
+import flux.psych.PsychModFileSystem.PsychMod;
+
+/**
+ * Flux Slice: dónde están los scripts de los mods de Psych Engine y en qué orden se cargan.
+ *
+ * Como en Psych, corren los scripts del mod de la canción y los de los mods con `"runsGlobally": true`:
+ * 1. `scripts/` (primero los de los mods globales).
+ * 2. `stages/<escenario>.lua`.
+ * 3. `characters/<personaje>.lua` de GF, el oponente y el jugador.
+ * 4. `custom_notetypes/<tipo>.lua` de los tipos de nota del chart.
+ * 5. `custom_events/<evento>.lua` de los eventos del chart.
+ * 6. `data/<canción>/*.lua`.
+ */
+class PsychScripts
+{
+  /**
+   * El mod de Psych de la canción que se está jugando (o `null`).
+   */
+  public static var songMod:Null<PsychMod> = null;
+
+  /**
+   * Los mods de Psych globales.
+   */
+  public static var globalMods:Array<PsychMod> = [];
+
+  static var fileSystem(get, never):Null<PsychModFileSystem>;
+
+  static inline function get_fileSystem():Null<PsychModFileSystem>
+  {
+    return PsychModFileSystem.current;
+  }
+
+  /**
+   * Prepara los mods de una canción.
+   */
+  public static function setup(songId:Null<String>):Void
+  {
+    var fs:Null<PsychModFileSystem> = fileSystem;
+    songMod = (fs == null || songId == null) ? null : fs.modForSong(songId);
+    globalMods = fs == null ? [] : fs.globalMods();
+  }
+
+  /**
+   * Los mods donde buscar un archivo para `Paths.modFolders` de Psych: primero el de la canción.
+   */
+  static function modsForFile():Array<PsychMod>
+  {
+    var result:Array<PsychMod> = [];
+    if (songMod != null) result.push(songMod);
+    for (mod in globalMods)
+    {
+      if (!result.contains(mod)) result.push(mod);
+    }
+    return result;
+  }
+
+  /**
+   * Los mods donde buscar una carpeta para `Mods.directoriesWithFile` de Psych: primero los globales.
+   */
+  static function modsForFolders():Array<PsychMod>
+  {
+    var result:Array<PsychMod> = [];
+    for (mod in globalMods)
+    {
+      if (!result.contains(mod)) result.push(mod);
+    }
+    if (songMod != null && !result.contains(songMod)) result.push(songMod);
+    return result;
+  }
+
+  static function exists(path:String):Bool
+  {
+    var fs:Null<PsychModFileSystem> = fileSystem;
+    if (fs != null) return fs.rawExists(path);
+    #if sys
+    return sys.FileSystem.exists(path);
+    #else
+    return false;
+    #end
+  }
+
+  static function listFolder(path:String):Array<String>
+  {
+    var fs:Null<PsychModFileSystem> = fileSystem;
+    if (fs != null) return fs.rawList(path);
+    return [];
+  }
+
+  /**
+   * El texto de un archivo (de un mod o con su ruta).
+   */
+  public static function readText(path:String):Null<String>
+  {
+    var fs:Null<PsychModFileSystem> = fileSystem;
+    var text:Null<String> = fs?.readText(path);
+    if (text != null) return text;
+    #if sys
+    if (sys.FileSystem.exists(path) && !sys.FileSystem.isDirectory(path)) return sys.io.File.getContent(path);
+    #end
+    return null;
+  }
+
+  public static function readScript(scriptName:String):Null<String>
+  {
+    return readText(scriptName);
+  }
+
+  /**
+   * Busca un archivo de los mods de la canción (`Paths.modFolders` de Psych). Devuelve la ruta o `null`.
+   */
+  public static function findModFile(relative:String):Null<String>
+  {
+    for (mod in modsForFile())
+    {
+      var path:String = mod.file(relative);
+      if (exists(path)) return path;
+    }
+    return null;
+  }
+
+  public static function modFileExists(relative:String):Bool
+  {
+    return findModFile(relative) != null;
+  }
+
+  /**
+   * Dónde guarda `saveFile` un archivo sin ruta completa (en la carpeta del mod de la canción).
+   */
+  public static function modPathForWrite(relative:String):String
+  {
+    if (songMod != null) return songMod.file(relative);
+    return PsychModFileSystem.join('mods', relative);
+  }
+
+  /**
+   * El texto de un archivo de los mods de la canción.
+   */
+  public static function readModText(relative:String):Null<String>
+  {
+    var path:Null<String> = findModFile(relative);
+    return path == null ? null : readText(path);
+  }
+
+  /**
+   * El texto de un archivo de un mod en particular.
+   */
+  public static function readModFile(modDir:String, relative:String):Null<String>
+  {
+    var mod:Null<PsychMod> = fileSystem?.modByDir(modDir);
+    if (mod == null) return null;
+    return readText(mod.file(relative));
+  }
+
+  /**
+   * Busca un script para `addLuaScript`, `callScript`...: en los mods de la canción, o con su ruta.
+   */
+  public static function findScriptFile(file:String, ?modFolder:String):Null<String>
+  {
+    if (modFolder != null)
+    {
+      var mod:Null<PsychMod> = fileSystem?.modByDir(modFolder);
+      if (mod != null && exists(mod.file(file))) return mod.file(file);
+    }
+    var fromMods:Null<String> = findModFile(file);
+    if (fromMods != null) return fromMods;
+    if (exists(file)) return file;
+    return null;
+  }
+
+  /**
+   * Los `.lua` de una carpeta en los mods (como `Mods.directoriesWithFile` de Psych).
+   */
+  public static function luaFilesIn(folder:String):Array<String>
+  {
+    var result:Array<String> = [];
+    for (mod in modsForFolders())
+    {
+      var path:String = mod.file(folder);
+      var files:Array<String> = listFolder(path);
+      files.sort((a, b) -> a < b ? -1 : (a > b ? 1 : 0));
+      for (file in files)
+      {
+        if (file.toLowerCase().endsWith('.lua')) result.push(PsychModFileSystem.join(path, file));
+      }
+    }
+    return result;
+  }
+
+  /**
+   * Todos los scripts de una canción, en el orden de Psych.
+   */
+  public static function scriptsForSong(songId:String, stageNames:Array<String>, characters:Array<String>, noteTypes:Array<String>,
+      events:Array<String>):Array<String>
+  {
+    var result:Array<String> = [];
+    function push(path:Null<String>):Void
+    {
+      if (path != null && !result.contains(path)) result.push(path);
+    }
+
+    for (path in luaFilesIn('scripts')) push(path);
+    for (stage in stageNames)
+    {
+      var found:Null<String> = findModFile('stages/$stage.lua');
+      if (found != null)
+      {
+        push(found);
+        break;
+      }
+    }
+    for (character in characters) push(findModFile('characters/$character.lua'));
+    for (type in noteTypes) push(findModFile('custom_notetypes/$type.lua'));
+    for (event in events) push(findModFile('custom_events/$event.lua'));
+    for (path in luaFilesIn('data/$songId')) push(path);
+    return result;
+  }
+
+  /**
+   * Si hay algún script de Psych para la canción (si no hay, no se arma nada).
+   */
+  public static function hasAnyMod():Bool
+  {
+    return songMod != null || globalMods.length > 0;
+  }
+}
+#end
