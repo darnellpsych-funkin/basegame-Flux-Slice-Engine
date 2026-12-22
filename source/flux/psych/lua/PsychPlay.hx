@@ -60,6 +60,12 @@ class PsychPlay
   public var luaArray:Array<PsychLua> = [];
 
   /**
+   * Los scripts que no son de Lua (`.luau`...). Reciben lo mismo que el HScript de Psych (`callOnHScript`):
+   * las notas llegan como objeto (`goodNoteHit(note)`) y la cuenta como `onCountdownTick(tick, counter)`.
+   */
+  public var hscriptArray:Array<flux.scripting.FluxScript> = [];
+
+  /**
    * La carpeta del mod de Psych de la canción (`currentModDirectory`), o `''`.
    */
   public var modDirectory:String = '';
@@ -112,7 +118,7 @@ class PsychPlay
 
     instance = play;
     play.start(scripts);
-    if (play.luaArray.length == 0) destroyInstance();
+    if (play.luaArray.length == 0 && play.hscriptArray.length == 0) destroyInstance();
   }
 
   /**
@@ -238,7 +244,7 @@ class PsychPlay
     savedZoomRate = game.cameraZoomRate;
 
     for (script in scripts)
-      new PsychLua(script);
+      startScript(script);
 
     for (event in psychEvents())
       callOnScripts('onEventPushed', [event.name, event.value1, event.value2, event.time]);
@@ -295,6 +301,41 @@ class PsychPlay
     for (script in luaArray)
       script.stop();
     luaArray = [];
+    for (script in hscriptArray)
+      script.destroy();
+    hscriptArray = [];
+  }
+
+  /**
+   * Carga un script por su extensión: `.lua` y `.luauc` son el Lua de Psych; los demás (`.luau`...) reciben
+   * lo del HScript de Psych.
+   */
+  public function startScript(path:String):Void
+  {
+    #if LUAU_ALLOWED
+    if (flux.psych.scripts.PsychScriptLoader.isHScriptSide(path))
+    {
+      initHScript(path);
+      return;
+    }
+    #end
+    new PsychLua(path);
+  }
+
+  /**
+   * Un script del lado de HScript (como `initHScript` de Psych). `false` si no se pudo cargar.
+   */
+  public function initHScript(path:String):Bool
+  {
+    #if LUAU_ALLOWED
+    var script:Null<flux.scripting.FluxScript> = flux.psych.scripts.PsychScriptLoader.create(path);
+    if (script == null) return false;
+    hscriptArray.push(script);
+    if (script.exists('onCreate')) script.call('onCreate');
+    return true;
+    #else
+    return false;
+    #end
   }
 
   /**
@@ -475,7 +516,22 @@ class PsychPlay
     if (args == null) args = [];
     if (exclusions == null) exclusions = [];
     if (excludeValues == null) excludeValues = [PsychLuaUtils.Function_Continue];
-    return callOnLuas(funcToCall, args, ignoreStops, exclusions, excludeValues);
+    var result:Dynamic = callOnLuas(funcToCall, args, ignoreStops, exclusions, excludeValues);
+    // Como en Psych: los del lado de HScript solo si Lua no cortó.
+    if (result == null || excludeValues.contains(result)) result = callOnHScript(funcToCall, args, ignoreStops, exclusions, excludeValues);
+    return result;
+  }
+
+  /**
+   * Como en Psych: los Lua reciben `luaArgs` (el número de la nota, la dirección...) y los del lado de
+   * HScript reciben la nota (`goodNoteHit(note)`).
+   */
+  public function callOnNoteScripts(funcToCall:String, luaArgs:Array<Dynamic>, note:Dynamic):Dynamic
+  {
+    var result:Dynamic = callOnLuas(funcToCall, luaArgs);
+    if (result != PsychLuaUtils.Function_Stop && result != PsychLuaUtils.Function_StopHScript && result != PsychLuaUtils.Function_StopAll)
+      result = callOnHScript(funcToCall, [note]);
+    return result;
   }
 
   public function callOnLuas(funcToCall:String, ?args:Array<Dynamic>, ignoreStops:Bool = false, ?exclusions:Array<String>, ?excludeValues:Array<Dynamic>):Dynamic
@@ -519,12 +575,45 @@ class PsychPlay
 
   public function callOnHScript(funcToCall:String, ?args:Array<Dynamic>, ignoreStops:Bool = false, ?exclusions:Array<String>, ?excludeValues:Array<Dynamic>):Dynamic
   {
-    return PsychLuaUtils.Function_Continue;
+    var returnVal:Dynamic = PsychLuaUtils.Function_Continue;
+    if (hscriptArray.length == 0) return returnVal;
+    if (args == null || !Std.isOfType(args, Array)) args = [];
+    if (exclusions == null || !Std.isOfType(exclusions, Array)) exclusions = [];
+    if (excludeValues == null || !Std.isOfType(excludeValues, Array)) excludeValues = [];
+    else
+      excludeValues = excludeValues.copy();
+    if (!excludeValues.contains(PsychLuaUtils.Function_Continue)) excludeValues.push(PsychLuaUtils.Function_Continue);
+
+    var closedScripts:Array<flux.scripting.FluxScript> = [];
+    for (script in hscriptArray.copy())
+    {
+      if (script == null || !script.active)
+      {
+        closedScripts.push(script);
+        continue;
+      }
+      if (exclusions.contains(script.origin) || !script.exists(funcToCall)) continue;
+
+      var myValue:Dynamic = script.call(funcToCall, args);
+      if ((myValue == PsychLuaUtils.Function_StopHScript || myValue == PsychLuaUtils.Function_StopAll)
+        && !excludeValues.contains(myValue)
+        && !ignoreStops)
+      {
+        returnVal = myValue;
+        break;
+      }
+      if (myValue != null && !excludeValues.contains(myValue)) returnVal = myValue;
+    }
+
+    for (script in closedScripts)
+      hscriptArray.remove(script);
+    return returnVal;
   }
 
   public function setOnScripts(variable:String, arg:Dynamic, ?exclusions:Array<String>):Void
   {
     setOnLuas(variable, arg, exclusions);
+    setOnHScript(variable, arg, exclusions);
   }
 
   public function setOnLuas(variable:String, arg:Dynamic, ?exclusions:Array<String>):Void
@@ -537,7 +626,16 @@ class PsychPlay
     }
   }
 
-  public function setOnHScript(variable:String, arg:Dynamic, ?exclusions:Array<String>):Void {}
+  public function setOnHScript(variable:String, arg:Dynamic, ?exclusions:Array<String>):Void
+  {
+    if (hscriptArray.length == 0) return;
+    if (exclusions == null || !Std.isOfType(exclusions, Array)) exclusions = [];
+    for (script in hscriptArray)
+    {
+      if (script == null || !script.active || exclusions.contains(script.origin)) continue;
+      script.set(variable, arg);
+    }
+  }
 
   /**
    * Un texto arriba a la izquierda (`debugPrint` y los errores de los scripts).
@@ -690,7 +788,9 @@ class PsychPlay
       case AFTER: 4;
       default: -1;
     };
-    if (tick >= 0) callOnScripts('onCountdownTick', [tick]);
+    if (tick < 0) return;
+    callOnLuas('onCountdownTick', [tick]);
+    callOnHScript('onCountdownTick', [event.step, tick]);
   }
 
   public function noteIncoming(event:NoteScriptEvent):Void
@@ -701,10 +801,12 @@ class PsychPlay
     var lane:Int = note.noteData.getDirection();
     var kind:String = note.noteData.kind ?? '';
     if (kind == 'noanim') kind = 'No Animation';
-    callOnScripts('onSpawnNote', [PsychNotes.indexOf(note), lane, kind, false, note.noteData.time]);
+    callOnLuas('onSpawnNote', [PsychNotes.indexOf(note), lane, kind, false, note.noteData.time]);
+    callOnHScript('onSpawnNote', [note]);
     if (note.holdNoteSprite != null)
     {
-      callOnScripts('onSpawnNote', [PsychNotes.indexOf(note.holdNoteSprite), lane, kind, true, note.noteData.time]);
+      callOnLuas('onSpawnNote', [PsychNotes.indexOf(note.holdNoteSprite), lane, kind, true, note.noteData.time]);
+      callOnHScript('onSpawnNote', [note.holdNoteSprite]);
     }
   }
 
@@ -774,13 +876,27 @@ class PsychPlay
       default: 'boyfriendName';
     };
     setOnScripts(name, newId);
-    var path:Null<String> = PsychScripts.findModFile('characters/$newId.lua');
-    if (path == null) return;
+    for (ext in PsychScripts.extensions())
+    {
+      var path:Null<String> = PsychScripts.findModFile('characters/$newId$ext');
+      if (path != null && !isRunning(path)) startScript(path);
+    }
+  }
+
+  /**
+   * Si ya corre un script con esa ruta.
+   */
+  public function isRunning(path:String):Bool
+  {
     for (script in luaArray)
     {
-      if (script.scriptName == path) return;
+      if (script.scriptName == path && !script.closed) return true;
     }
-    new PsychLua(path);
+    for (script in hscriptArray)
+    {
+      if (script.origin == path && script.active) return true;
+    }
+    return false;
   }
 
   //
@@ -1138,6 +1254,7 @@ class PsychPlay
       case 'inst': FlxG.sound.music;
       case 'members': game.members;
       case 'luaArray': luaArray;
+      case 'hscriptArray': hscriptArray;
       case 'variables' | 'modchartSprites' | 'modchartTexts' | 'modchartTweens' | 'modchartTimers' | 'modchartSounds': variables;
       case 'controls': PlayerSettings.player1.controls;
       case 'healthGain' | 'healthLoss': 1.0;
@@ -1149,6 +1266,9 @@ class PsychPlay
       // Métodos de Psych
       case 'add': add;
       case 'insert': insert;
+      case 'addBehindGF': function(obj:FlxBasic) addBehind(obj, gf);
+      case 'addBehindDad': function(obj:FlxBasic) addBehind(obj, dad);
+      case 'addBehindBF': function(obj:FlxBasic) addBehind(obj, boyfriend);
       case 'remove': function(obj:FlxBasic, ?splice:Bool = false) removeObject(obj);
       case 'startCountdown': startCountdown;
       case 'endSong': endSong;
@@ -1327,6 +1447,32 @@ class PsychPlay
     var sprite:FlxSprite = cast obj;
     @:privateAccess var cameras = sprite._cameras;
     sprite.zIndex = nextBehindZIndex(stage);
+    stage.add(sprite);
+    @:privateAccess sprite._cameras = cameras;
+    stage.refresh();
+  }
+
+  /**
+   * Agrega detrás de un personaje (`addBehindGF`, `addBehindDad` y `addBehindBF` de Psych).
+   */
+  public function addBehind(obj:FlxBasic, character:Null<BaseCharacter>):Void
+  {
+    if (obj == null) return;
+    var stage:Null<Stage> = game.currentStage;
+    if (stage == null || character == null || !Std.isOfType(obj, FlxSprite) || !stage.members.contains(character) || inGameOver)
+    {
+      addBehindCharacters(obj);
+      return;
+    }
+    var sprite:FlxSprite = cast obj;
+    @:privateAccess var cameras = sprite._cameras;
+    // El personaje y lo que está adelante se corren uno para hacer lugar.
+    var target:Int = character.zIndex;
+    for (member in stage.members)
+    {
+      if (member != null && member != sprite && member.zIndex >= target) member.zIndex += 1;
+    }
+    sprite.zIndex = target;
     stage.add(sprite);
     @:privateAccess sprite._cameras = cameras;
     stage.refresh();

@@ -26,6 +26,27 @@ Fork del juego base de **Friday Night Funkin' 0.8.7** (The Funkin' Crew) de la f
 El juego queda igual que el original y se le agregan cosas extra. Lo que se agrega está en `source/flux/`,
 y los cambios en el código del juego están marcados con `// Flux Slice:`.
 
+## Cómo compilarlo
+
+No uses el botón "Download ZIP" de GitHub: el ZIP no trae `assets` ni `art` (son submódulos). Con
+[Haxe](https://haxe.org), [Git](https://git-scm.com) y, en Windows, Visual Studio Build Tools (MSVC v143 y
+el SDK de Windows 10/11):
+
+```
+git clone https://github.com/darnellpsych-funkin/basegame-Flux-Slice-Engine.git
+cd basegame-Flux-Slice-Engine
+git submodule update --init --recursive
+haxelib --global install hmm
+haxelib --global run hmm setup
+hmm install
+haxelib run lime setup
+lime rebuild windows
+lime test windows
+```
+
+Para actualizar: `git pull`, `hmm install` y `lime test windows`. Los mods van en `export/release/windows/bin/mods/`.
+Más detalles (Mac, Linux, móvil) en la [guía de compilación](/docs/COMPILING.md) del juego original.
+
 ## Input de Flux Slice
 
 - **Ghost tapping propio** (opción "Ghost Tapping" en Preferencias, activada por defecto): tocar una
@@ -64,6 +85,9 @@ en Psych, y aparece en la lista de mods junto a los de V-Slice. Funciona donde e
   menú, el fondo y las imágenes de las dificultades nuevas.
 - **Barra de vida:** con los colores de los personajes de Psych (`healthbar_colors`).
 
+Igual que en Psych, los scripts de los mods de Psych no están encerrados (pueden leer y escribir archivos):
+instala mods de gente en la que confíes.
+
 ### Scripts Lua de Psych (.lua)
 
 Los `.lua` de los mods de Psych corren con LuaJIT (en PC y en móvil), con las funciones y las llamadas
@@ -92,6 +116,39 @@ de Psych Engine 1.0.4 sobre el juego base:
   flechas.
 - Al reintentar, los scripts se cargan de nuevo (Psych reinicia todo).
 
+### Scripts Luau (.luau) y Luau clásico (.luauc)
+
+Luau (el Lua de Roblox) viene compilado dentro del juego (en PC y en móvil), como en Flux Engine:
+
+- **`.luau`:** se cargan en los mismos lugares que los `.lua` y reciben las mismas llamadas, pero como el
+  HScript de Psych: `goodNoteHit(note)`, `opponentNoteHit(note)`, `noteMiss(note)` y `onSpawnNote(note)`
+  reciben la nota, y `onCountdownTick(tick, contador)` el paso de la cuenta. Los objetos se usan directo,
+  sin `getProperty`:
+  ```lua
+  function onCreatePost()
+      game.boyfriend.alpha = 0.5
+      local spr = FlxSprite.new(100, 100)
+      spr:makeGraphic(50, 50, FlxColor.RED)
+      game:add(spr)
+  end
+
+  function goodNoteHit(note)
+      if note.noteType == 'Hurt Note' then game.health -= 0.1 end
+  end
+  ```
+  `game` tiene los nombres de Psych (`game.boyfriend`, `game.camHUD`, `game.health`, `game.notes`,
+  `game:addBehindGF(spr)`...) y los objetos del juego base también (`game.boyfriend.curCharacter`,
+  `note.noteData`, `note.mustPress`, `strum.direction`...). Tienen las clases de Psych (`PlayState`,
+  `Paths`, `Conductor`, `ClientPrefs`, `FlxColor`, `Countdown`...), las de Flixel y OpenFL, y las
+  funciones del HScript de Psych y de Flux: `setVar`/`getVar`, `debugPrint`, `getModSetting`,
+  `getProperty`/`setProperty`, `keyJustPressed`, `createGlobalCallback`, `tween`, `timer`, `makeSprite`,
+  `makeText`, `playSound`, `cameraShake`, `importScript`... Luau además trae `task.wait`/`task.delay`,
+  `require('scripts/util')`, `import('funkin.play.PlayState')`, `print` y los tipos de Roblox (`Color3`,
+  `Vector2`, `Enum`...).
+- **`.luauc`:** el Lua de Psych (las mismas funciones y llamadas que un `.lua`) corriendo en Luau en vez de
+  LuaJIT, con lo extra de Luau (`task.wait`, `continue`, `+=`...). Las listas llegan como tablas, y `bit`
+  y `unpack` funcionan como en LuaJIT. También se pueden cargar con `addLuaScript('scripts/algo.luauc')`.
+
 **Todavía no:** el HScript de Psych (los `.hx` y `runHaxeCode`), diálogos, atlas de Animate desde Lua
 (`makeFlxAnimateSprite`), skins de notas y splashes del mod (salvo la imagen de las notas con `texture`)
 y los archivos sueltos en `mods/` (fuera de la carpeta de un mod).
@@ -102,8 +159,12 @@ y los archivos sueltos en `mods/` (fuera de la carpeta de un mod).
 - **Psych Engine**: ShadowMario y su equipo (Apache 2.0). Los formatos de sus mods, las posiciones de
   sus escenarios, la cámara y lo que hacen sus eventos y tipos de nota se tomaron de Psych Engine 1.0.4
   para que sus mods se vean y se jueguen igual; el código que los lee es nuevo. Las funciones de sus scripts
-  Lua están adaptadas de su código (`psychlua/`) al juego base, con el aviso en cada archivo.
+  Lua y lo que trae su HScript (`HScript.preset` y `CustomFlxColor`) están adaptados de su código
+  (`psychlua/`) al juego base, con el aviso en cada archivo.
 - **LuaJIT** (Mike Pall, MIT) con **linc_luajit** (superpowers04 y otros, MIT): corren los scripts Lua.
+- **Luau** (Roblox, MIT; `source/flux/vendor/luau`): corre los scripts `.luau` y `.luauc`. Los tipos de
+  Roblox (`Color3`, `Vector2`...) son de **luau-roblox** (Scythe Technology, MIT), con cambios anotados en
+  `source/flux/vendor/luau-roblox/README.md`.
 
 # Getting Started
 
