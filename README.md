@@ -36,15 +36,27 @@ el SDK de Windows 10/11):
 git clone https://github.com/darnellpsych-funkin/basegame-Flux-Slice-Engine.git
 cd basegame-Flux-Slice-Engine
 git submodule update --init --recursive
-haxelib --global install hmm
+haxelib --global git haxelib https://github.com/FunkinCrew/haxelib.git
+haxelib --global git hmm https://github.com/FunkinCrew/hmm.git
 haxelib --global run hmm setup
 hmm install
 haxelib run lime setup
+lime rebuild hxcpp
 lime rebuild windows
 lime test windows
 ```
 
-Para actualizar: `git pull`, `hmm install` y `lime test windows`. Los mods van en `export/release/windows/bin/mods/`.
+- El haxelib y el hmm de Funkin son los que usa su compilación oficial: con los normales, en Windows
+  `hmm install` suele cortarse con `std@sys_remove_dir`. Si eso pasa, borra la carpeta `.haxelib`
+  (`rmdir /s /q .haxelib`) y empieza de nuevo desde `haxelib --global git haxelib ...`.
+- `hmm install` tiene que terminar sin "Execution error"; no uses `haxelib install lime` ni el Lime
+  oficial (con ese Lime el juego se cierra al empezar una canción).
+- `lime rebuild windows` compila Lime (el de Funkin no trae esos archivos hechos). Si dice
+  "No such file or directory", corre `git submodule update --init --recursive` dentro de
+  `.haxelib/lime/git` y repítelo.
+
+Para actualizar: `git pull`, `git submodule update --init --recursive`, `hmm install` y `lime test windows`.
+Los mods van en `export/release/windows/bin/mods/`.
 Más detalles (Mac, Linux, móvil) en la [guía de compilación](/docs/COMPILING.md) del juego original.
 
 ## Input de Flux Slice
