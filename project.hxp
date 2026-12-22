@@ -454,6 +454,13 @@ class Project extends HXProject
   static final FEATURE_POLYMOD_MODS:FeatureFlag = "FEATURE_POLYMOD_MODS";
 
   /**
+   * `-DFEATURE_PSYCH_MODS`
+   * Flux Slice: if this flag is enabled, mods made for Psych Engine (folders in `./mods` without `_polymod_meta.json`)
+   * are converted on the fly and loaded like any other mod. See `source/flux/psych`.
+   */
+  static final FEATURE_PSYCH_MODS:FeatureFlag = "FEATURE_PSYCH_MODS";
+
+  /**
    * `-DFEATURE_SCREENSHOTS`
    * If this flag is enabled, the game will support the screenshots feature.
    */
@@ -860,6 +867,9 @@ class Project extends HXProject
     FEATURE_PARTIAL_SOUNDS.apply(this, true);
     FEATURE_POLYMOD_MODS.apply(this, true);
 
+    // Flux Slice: Psych Engine mods need a real file system (desktop and mobile).
+    FEATURE_PSYCH_MODS.apply(this, FEATURE_POLYMOD_MODS.isEnabled(this) && !isWeb());
+
     // Video playback should be enabled on desktop, web, and mobile.
     FEATURE_VIDEO_PLAYBACK.apply(this, true);
 
@@ -1064,6 +1074,9 @@ class Project extends HXProject
     // Forcibly include all Funkin' classes in builds.
     // This prevents classes that are unused by the base game from being unavailable to HScript.
     addHaxeMacro("include('funkin', true, ['funkin.mobile.*', 'funkin.ui.debug.anim.*', 'funkin.ui.debug.charting.*', 'funkin.ui.debug.stage.*', 'funkin.ui.debug.stageeditor.*', 'funkin.ui.haxeui.*'])");
+
+    // Flux Slice: the code added by Flux Slice (also available to scripts).
+    addHaxeMacro("include('flux')");
 
     if (isMobile())
     {

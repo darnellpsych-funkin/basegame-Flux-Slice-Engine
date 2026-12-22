@@ -395,6 +395,11 @@ class FreeplayState extends MusicBeatSubState
         continue;
       }
 
+      #if FEATURE_PSYCH_MODS
+      // Flux Slice: las semanas de Psych con "hideFreeplay" no salen en Freeplay.
+      if (flux.psych.PsychMods.hiddenInFreeplay.exists(levelId)) continue;
+      #end
+
       for (songId in level.getSongs())
       {
         var song:Null<Song> = SongRegistry.instance.fetchEntry(songId, {variation: currentVariation});

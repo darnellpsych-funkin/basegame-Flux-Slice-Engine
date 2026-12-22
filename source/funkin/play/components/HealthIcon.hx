@@ -443,6 +443,18 @@ class HealthIcon extends FunkinSprite
     }
     else
     {
+      #if FEATURE_PSYCH_MODS
+      // Flux Slice: si el ícono no tiene el tamaño de V-Slice (como los de muchos mods de Psych Engine),
+      // cada cuadro mide el alto de la imagen, como en Psych.
+      var iconGraphic = FlxG.bitmap.add(Paths.image('icons/icon-$charId'));
+      var iconSize:Int = isPixel ? PIXEL_ICON_SIZE : HEALTH_ICON_SIZE;
+      if (iconGraphic != null && iconGraphic.height > 0 && iconGraphic.height != iconSize)
+      {
+        var frameCount:Int = Std.int(Math.max(1, Math.round(iconGraphic.width / iconGraphic.height)));
+        loadGraphic(iconGraphic, true, Std.int(iconGraphic.width / frameCount), iconGraphic.height);
+      }
+      else
+      #end
       loadGraphic(Paths.image('icons/icon-$charId'), true, isPixel ? PIXEL_ICON_SIZE : HEALTH_ICON_SIZE, isPixel ? PIXEL_ICON_SIZE : HEALTH_ICON_SIZE);
 
       loadAnimationOld();

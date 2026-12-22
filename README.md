@@ -20,6 +20,48 @@ This game was made with love to Newgrounds and its community. Extra love to Tom 
 </table>
 </div>
 
+# basegame Flux Slice Engine (en español)
+
+Fork del juego base de **Friday Night Funkin' 0.8.7** (The Funkin' Crew) de la familia Flux Engine.
+El juego queda igual que el original y se le agregan cosas extra. Lo que se agrega está en `source/flux/`,
+y los cambios en el código del juego están marcados con `// Flux Slice:`.
+
+## Mods de Psych Engine
+
+El juego también carga mods hechos para **Psych Engine** (pensado para los de la 1.0.x; los de la 0.6 y
+0.7 también suelen andar). No hace falta convertir nada: se pone la carpeta del mod en `mods/`, como
+en Psych, y aparece en la lista de mods junto a los de V-Slice. Funciona donde el juego carga mods
+(no en la versión web).
+
+- **Cómo se detecta:** una carpeta en `mods/` sin `_polymod_meta.json` que tenga `pack.json`, `weeks/`,
+  `characters/`, `stages/` o charts en `data/`. El nombre, la descripción y el ícono salen de
+  `pack.json` y `pack.png`. Los mods desactivados en el `modsList.txt` de Psych (`mod|0`) no se cargan.
+- **Canciones:** charts del formato viejo (0.6/0.7) y del nuevo (`psych_v1`), todas las dificultades,
+  cambios de BPM, velocidad, `Voices.ogg` o voces separadas (`Voices-Player`/`Voices-Opponent`),
+  eventos de `events.json` y del chart, secciones de GF y del oponente.
+- **Tipos de nota:** Alt Animation, Hey!, Hurt Note, GF Sing y No Animation.
+- **Eventos:** Hey!, Set GF Speed, Add Camera Zoom, Play Animation, Camera Follow Pos,
+  Alt Idle Animation, Screen Shake, Change Character, Change Scroll Speed, Set Property y Play Sound.
+- **Personajes:** `characters/*.json` (también con varias imágenes o atlas de Adobe Animate). Se ubican,
+  se dibujan y mueven la cámara como en Psych, así los offsets del mod quedan bien. Los íconos de
+  cualquier tamaño, y el game over con el `gameOverChar` del chart o `bf-dead`.
+- **Escenarios:** `stages/*.json` con los objetos de Psych 1.0 (imágenes, animados y cuadrados de color);
+  los escenarios de Psych que vienen con el juego (`stage`, `spooky`, `philly`, `limo`, `mall`,
+  `school`, `tank`...) usan los de V-Slice.
+- **Semanas:** `weeks/*.json` en el Story Mode y en Freeplay (con `hideFreeplay`), con sus personajes del
+  menú, el fondo y las imágenes de las dificultades nuevas.
+
+**Todavía no:** scripts Lua y HScript (`scripts/` y los de canciones, escenarios y personajes), eventos y
+tipos de nota con script (`custom_events/`, `custom_notetypes/`), diálogos, skins de notas y splashes
+del mod, los archivos sueltos en `mods/` (fuera de la carpeta de un mod) y el color de la barra de vida.
+
+## Créditos de Flux Slice
+
+- **Friday Night Funkin'**: The Funkin' Crew (Apache 2.0). Este repo es su código con cambios.
+- **Psych Engine**: ShadowMario y su equipo (Apache 2.0). Los formatos de sus mods, las posiciones de
+  sus escenarios, la cámara y lo que hacen sus eventos y tipos de nota se tomaron de Psych Engine 1.0.4
+  para que sus mods se vean y se jueguen igual; el código que los lee es nuevo.
+
 # Getting Started
 
 **PLEASE USE THE LINKS ABOVE IF YOU JUST WANT TO PLAY THE GAME**
