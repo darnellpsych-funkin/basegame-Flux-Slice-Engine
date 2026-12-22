@@ -1,0 +1,592 @@
+package flux.psych;
+
+#if (FEATURE_PSYCH_MODS && sys)
+import haxe.io.Bytes;
+import haxe.io.Path;
+import polymod.PolymodConfig;
+import polymod.fs.SysZipFileSystem;
+import polymod.fs.ZipFileSystem.ZipFileSystemParams;
+
+/**
+ * Flux Slice: el sistema de archivos de los mods, que además entiende los mods de Psych Engine.
+ *
+ * Las carpetas de `mods/` sin `_polymod_meta.json` que tienen cosas de Psych (`pack.json`, `weeks/`,
+ * `characters/`, `stages/` o charts en `data/`) aparecen como mods normales, y sus archivos de Psych
+ * se muestran también con el formato de V-Slice, como si estuvieran en el mod:
+ *
+ * - `_polymod_meta.json` y `_polymod_icon.png` (de `pack.json` y `pack.png`).
+ * - `data/songs/<canción>/<canción>-metadata.json` y `-chart.json` (de los charts de `data/<canción>/`).
+ * - `data/characters/<id>.json` (de `characters/<id>.json`).
+ * - `data/stages/<id>.json` (de `stages/<id>.json`, o de un escenario que solo tiene `.lua`/`.hx`).
+ * - `data/levels/<id>.json` (de `weeks/<id>.json`).
+ * - `images/icons/icon-<id>.png` (de `images/icons/<id>.png`), y las imágenes de dificultades.
+ *
+ * La conversión se hace la primera vez que el juego lee cada archivo y queda guardada. Los archivos
+ * del mod no se tocan.
+ */
+class PsychModFileSystem extends SysZipFileSystem
+{
+  /**
+   * Las carpetas de `data/` de V-Slice: si un mod de Psych tiene una carpeta de canción con uno de estos
+   * nombres, no es una canción.
+   */
+  static final VSLICE_DATA_FOLDERS:Array<String> = [
+    'songs', 'characters', 'stages', 'levels', 'notestyles', 'players', 'dialogue', 'ui', 'stickerpacks', 'freeplay', 'speakers', 'conversations'
+  ];
+
+  var scanned:Bool = false;
+
+  /**
+   * Los mods de Psych encontrados, en el orden en que se cargan.
+   */
+  public var mods(default, null):Array<PsychMod> = [];
+
+  var virtualFiles:Map<String, PsychVirtualFile> = [];
+  var virtualDirs:Map<String, Array<String>> = [];
+  var generated:Map<String, Bytes> = [];
+
+  // Búsquedas entre todos los mods de Psych (el último mod gana, como en Polymod).
+  var characterFiles:Map<String, String> = [];
+  var stageFiles:Map<String, Null<String>> = [];
+  var jsonCache:Map<String, Dynamic> = [];
+
+  public function new(params:ZipFileSystemParams)
+  {
+    super(params);
+  }
+
+  /**
+   * Vuelve a buscar los mods de Psych (por ejemplo al recargar los mods con F5).
+   */
+  public function refresh():Void
+  {
+    scanned = false;
+    mods = [];
+    virtualFiles.clear();
+    virtualDirs.clear();
+    generated.clear();
+    characterFiles.clear();
+    stageFiles.clear();
+    jsonCache.clear();
+    PsychMods.reset();
+  }
+
+  //
+  // Archivos reales (sin lo de Psych)
+  //
+
+  /**
+   * Si un archivo existe de verdad en la carpeta de mods (o en un zip).
+   */
+  public function rawExists(path:String):Bool
+  {
+    return super.exists(path);
+  }
+
+  /**
+   * Si es una carpeta de verdad.
+   */
+  public function rawIsDirectory(path:String):Bool
+  {
+    return super.exists(path) && super.isDirectory(path);
+  }
+
+  /**
+   * Lo que hay en una carpeta de verdad (vacío si no existe).
+   */
+  public function rawList(path:String):Array<String>
+  {
+    if (!rawIsDirectory(path)) return [];
+    return super.readDirectory(path) ?? [];
+  }
+
+  /**
+   * El texto de un archivo de verdad, o `null`.
+   */
+  public function readText(path:Null<String>):Null<String>
+  {
+    if (path == null || !super.exists(path)) return null;
+    var bytes:Null<Bytes> = super.getFileBytes(path);
+    return bytes == null ? null : bytes.toString();
+  }
+
+  /**
+   * Un JSON de un mod de Psych ya leído (se guarda para no leerlo dos veces).
+   */
+  public function readJson(path:Null<String>):Dynamic
+  {
+    if (path == null) return null;
+    var cacheKey:String = key(path);
+    if (jsonCache.exists(cacheKey)) return jsonCache.get(cacheKey);
+    var result:Dynamic = PsychMods.parseJson(readText(path));
+    jsonCache.set(cacheKey, result);
+    return result;
+  }
+
+  /**
+   * El JSON de Psych de un personaje (`characters/<id>.json` de cualquier mod de Psych), o `null`.
+   */
+  public function characterJson(id:String):Dynamic
+  {
+    ensureScanned();
+    return readJson(characterFiles.get(id));
+  }
+
+  /**
+   * Si un escenario viene de un mod de Psych.
+   */
+  public function hasPsychStage(id:String):Bool
+  {
+    ensureScanned();
+    return stageFiles.exists(id);
+  }
+
+  /**
+   * El JSON de Psych de un escenario, o `null` (también si el escenario solo tiene scripts).
+   */
+  public function stageJson(id:String):Dynamic
+  {
+    ensureScanned();
+    return readJson(stageFiles.get(id));
+  }
+
+  //
+  // Lo que usa Polymod
+  //
+
+  override public function exists(path:String):Bool
+  {
+    ensureScanned();
+    var pathKey:String = key(path);
+    if (virtualFiles.exists(pathKey) || virtualDirs.exists(pathKey)) return true;
+    return super.exists(path);
+  }
+
+  override public function isDirectory(path:String):Bool
+  {
+    ensureScanned();
+    var pathKey:String = key(path);
+    if (virtualDirs.exists(pathKey)) return true;
+    if (virtualFiles.exists(pathKey)) return false;
+    return super.isDirectory(path);
+  }
+
+  override public function readDirectory(path:String):Array<String>
+  {
+    ensureScanned();
+    var extra:Null<Array<String>> = virtualDirs.get(key(path));
+    if (extra == null) return super.readDirectory(path);
+
+    var result:Array<String> = super.exists(path) ? (super.readDirectory(path) ?? []) : [];
+    var lower:Array<String> = [for (item in result) item.toLowerCase()];
+    for (item in extra)
+    {
+      if (lower.contains(item.toLowerCase())) continue;
+      result.push(item);
+      lower.push(item.toLowerCase());
+    }
+    return result;
+  }
+
+  override public function getFileBytes(path:String):Null<Bytes>
+  {
+    ensureScanned();
+    var pathKey:String = key(path);
+    var file:Null<PsychVirtualFile> = virtualFiles.get(pathKey);
+    if (file == null) return super.getFileBytes(path);
+    return virtualBytes(pathKey, file);
+  }
+
+  override public function getFileContent(path:String):Null<String>
+  {
+    ensureScanned();
+    var pathKey:String = key(path);
+    var file:Null<PsychVirtualFile> = virtualFiles.get(pathKey);
+    if (file == null) return super.getFileContent(path);
+    var bytes:Null<Bytes> = virtualBytes(pathKey, file);
+    return bytes == null ? null : bytes.toString();
+  }
+
+  function virtualBytes(pathKey:String, file:PsychVirtualFile):Null<Bytes>
+  {
+    if (file.alias != null) return super.getFileBytes(file.alias);
+    if (generated.exists(pathKey)) return generated.get(pathKey);
+
+    var text:Null<String> = null;
+    try
+    {
+      text = file.build();
+    }
+    catch (e)
+    {
+      trace(' PSYCH '.bold() + ' Error al convertir ${file.description}: ${e.details()}');
+    }
+    var bytes:Null<Bytes> = text == null ? null : Bytes.ofString(text);
+    generated.set(pathKey, bytes);
+    return bytes;
+  }
+
+  //
+  // Búsqueda de los mods de Psych
+  //
+
+  function ensureScanned():Void
+  {
+    if (scanned) return;
+    scanned = true;
+
+    var disabled:Array<String> = readDisabledMods();
+    var dirs:Array<String> = super.exists(modRoot) ? (super.readDirectory(modRoot) ?? []) : [];
+    for (dir in dirs)
+    {
+      if (dir.startsWith('.')) continue;
+      var modPath:String = join(modRoot, dir);
+      if (!rawIsDirectory(modPath)) continue;
+      if (super.exists(join(modPath, PolymodConfig.modMetadataFile))) continue; // Mod de V-Slice.
+      if (disabled.contains(dir)) continue;
+      if (!looksLikePsychMod(modPath)) continue;
+
+      var mod:PsychMod = new PsychMod(dir, modPath);
+      try
+      {
+        scanMod(mod);
+        mods.push(mod);
+        trace(' PSYCH '.bold() + ' Mod de Psych Engine: ${mod.title} (${mod.songs.length} canciones, ${mod.characters.length} personajes, ${mod.stages.length} escenarios, ${mod.weeks.length} semanas)');
+      }
+      catch (e)
+      {
+        trace(' PSYCH '.bold() + ' No se pudo leer el mod de Psych "$dir": $e');
+      }
+    }
+  }
+
+  /**
+   * Los mods desactivados en el `modsList.txt` de Psych (`carpeta|0`), por si se copió la carpeta `mods` de Psych.
+   */
+  function readDisabledMods():Array<String>
+  {
+    var result:Array<String> = [];
+    var text:Null<String> = readText(join(modRoot, 'modsList.txt'));
+    if (text == null) return result;
+    for (line in text.split('\n'))
+    {
+      var parts:Array<String> = line.trim().split('|');
+      if (parts.length > 1 && parts[1].trim() == '0') result.push(parts[0].trim());
+    }
+    return result;
+  }
+
+  function looksLikePsychMod(modPath:String):Bool
+  {
+    for (item in ['pack.json', 'weeks', 'characters', 'stages', 'custom_events', 'custom_notetypes'])
+    {
+      if (super.exists(join(modPath, item))) return true;
+    }
+    // Un mod con solo canciones: `data/<canción>/<canción>.json`.
+    for (folder in rawList(join(modPath, 'data')))
+    {
+      if (findCharts(join(join(modPath, 'data'), folder), folder).length > 0) return true;
+    }
+    return false;
+  }
+
+  function scanMod(mod:PsychMod):Void
+  {
+    var pack:Dynamic = readJson(join(mod.path, 'pack.json'));
+    if (pack != null)
+    {
+      mod.title = PsychMods.string(pack.name, mod.title);
+      mod.description = PsychMods.string(pack.description, mod.description);
+    }
+
+    // _polymod_meta.json y _polymod_icon.png
+    addGenerated(join(mod.path, PolymodConfig.modMetadataFile), 'los datos del mod ${mod.dir}', () -> PsychConvert.modMetadata(mod));
+    var packIcon:String = join(mod.path, 'pack.png');
+    if (super.exists(packIcon) && !super.exists(join(mod.path, PolymodConfig.modIconFile)))
+    {
+      addAlias(join(mod.path, PolymodConfig.modIconFile), packIcon);
+    }
+
+    // Personajes
+    var charactersPath:String = join(mod.path, 'characters');
+    for (file in rawList(charactersPath))
+    {
+      if (!file.toLowerCase().endsWith('.json')) continue;
+      var id:String = file.substr(0, file.length - 5);
+      var path:String = join(charactersPath, file);
+      mod.characters.push(id);
+      characterFiles.set(id, path);
+      addGenerated(join(mod.path, 'data/characters/$id.json'), 'el personaje "$id"', () -> PsychConvert.character(this, id, readJson(path)));
+    }
+
+    // Escenarios (con JSON, o solo con scripts)
+    var stagesPath:String = join(mod.path, 'stages');
+    for (file in rawList(stagesPath))
+    {
+      var lower:String = file.toLowerCase();
+      var ext:String = lower.endsWith('.json') ? '.json' : (lower.endsWith('.lua') ? '.lua' : (lower.endsWith('.hx') ? '.hx' : ''));
+      if (ext == '') continue;
+      var id:String = file.substr(0, file.length - ext.length);
+      if (ext == '.json') stageFiles.set(id, join(stagesPath, file));
+      else if (!stageFiles.exists(id)) stageFiles.set(id, null);
+      if (mod.stages.contains(id)) continue;
+      mod.stages.push(id);
+      PsychMods.stages.set(id, true);
+      addGenerated(join(mod.path, 'data/stages/$id.json'), 'el escenario "$id"', () -> PsychConvert.stage(this, id));
+    }
+
+    // Canciones
+    var dataPath:String = join(mod.path, 'data');
+    for (folder in rawList(dataPath))
+    {
+      if (VSLICE_DATA_FOLDERS.contains(folder.toLowerCase())) continue;
+      var folderPath:String = join(dataPath, folder);
+      var charts:Array<PsychChartFile> = findCharts(folderPath, folder);
+      if (charts.length == 0) continue;
+
+      var song:PsychSong = new PsychSong(folder.toLowerCase(), folderPath, charts);
+      for (file in rawList(folderPath))
+      {
+        if (file.toLowerCase() == 'events.json') song.eventsPath = join(folderPath, file);
+      }
+      mod.songs.push(song);
+
+      var files:Null<PsychSongFiles> = null;
+      var build = function():Null<PsychSongFiles> {
+        if (files == null) files = PsychConvert.song(this, mod, song);
+        return files;
+      };
+      var base:String = join(mod.path, 'data/songs/${song.id}/${song.id}');
+      addGenerated('$base-metadata.json', 'la canción "${song.id}"', () -> build()?.metadata);
+      addGenerated('$base-chart.json', 'el chart de "${song.id}"', () -> build()?.chart);
+
+      // `Voices.ogg` con otro nombre, para usarlo junto con `Voices-Opponent.ogg` (como hace Psych).
+      var audioPath:String = join(mod.path, 'songs/${song.id}');
+      for (file in rawList(audioPath))
+      {
+        if (file.toLowerCase() == 'voices.ogg') addAlias(join(audioPath, 'Voices-${PsychConvert.LEGACY_VOICES}.ogg'), join(audioPath, file));
+      }
+    }
+
+    // Semanas
+    var weeksPath:String = join(mod.path, 'weeks');
+    var baseLevels:Array<String> = funkin.data.story.level.LevelRegistry.instance.listBaseGameEntryIds();
+    for (file in rawList(weeksPath))
+    {
+      if (!file.toLowerCase().endsWith('.json')) continue;
+      var weekName:String = file.substr(0, file.length - 5);
+      // Una semana de Psych que se llama como una de V-Slice (`week1.json`...) no la reemplaza.
+      var id:String = baseLevels.contains(weekName) ? '${PsychMods.formatToSongPath(mod.dir)}-$weekName' : weekName;
+      var week:PsychWeek = new PsychWeek(id, weekName, join(weeksPath, file));
+      mod.weeks.push(week);
+      addGenerated(join(mod.path, 'data/levels/$id.json'), 'la semana "$weekName"', () -> PsychConvert.level(this, mod, week));
+    }
+
+    // Íconos `images/icons/<id>.png` (Psych también los busca sin el `icon-`).
+    var iconsPath:String = join(mod.path, 'images/icons');
+    for (file in rawList(iconsPath))
+    {
+      var lower:String = file.toLowerCase();
+      if (!lower.endsWith('.png') || lower.startsWith('icon-')) continue;
+      var aliasPath:String = join(iconsPath, 'icon-$file');
+      if (!super.exists(aliasPath)) addAlias(aliasPath, join(iconsPath, file));
+    }
+
+    // Imágenes de dificultades de Psych (`images/menudifficulties/<dificultad>.png`) para Freeplay y Story Mode.
+    var difficultiesPath:String = join(mod.path, 'images/menudifficulties');
+    for (file in rawList(difficultiesPath))
+    {
+      if (!file.toLowerCase().endsWith('.png')) continue;
+      var difficulty:String = file.substr(0, file.length - 4).toLowerCase();
+      for (target in ['images/freeplay/freeplay$difficulty.png', 'images/storymenu/difficulties/$difficulty.png'])
+      {
+        var aliasPath:String = join(mod.path, target);
+        if (!super.exists(aliasPath)) addAlias(aliasPath, join(difficultiesPath, file));
+      }
+    }
+  }
+
+  /**
+   * Los charts de una carpeta de `data/` de Psych: `<canción>.json` (normal) y `<canción>-<dificultad>.json`.
+   */
+  function findCharts(folderPath:String, folder:String):Array<PsychChartFile>
+  {
+    var result:Array<PsychChartFile> = [];
+    var songName:String = folder.toLowerCase();
+    for (file in rawList(folderPath))
+    {
+      var lower:String = file.toLowerCase();
+      if (!lower.endsWith('.json')) continue;
+      var name:String = lower.substr(0, lower.length - 5);
+      var difficulty:Null<String> = null;
+      if (name == songName) difficulty = 'normal';
+      else if (name.startsWith('$songName-')) difficulty = name.substr(songName.length + 1);
+      if (difficulty == null || difficulty == '' || difficulty.contains('dialogue') || difficulty == 'events') continue;
+      result.push({difficulty: difficulty, path: join(folderPath, file)});
+    }
+    return result;
+  }
+
+  //
+  // Archivos y carpetas virtuales
+  //
+
+  function addGenerated(path:String, description:String, build:Void->Null<String>):Void
+  {
+    addVirtual(path, {build: build, alias: null, description: description});
+  }
+
+  function addAlias(path:String, target:String):Void
+  {
+    addVirtual(path, {build: null, alias: target, description: target});
+  }
+
+  function addVirtual(path:String, file:PsychVirtualFile):Void
+  {
+    var normalized:String = norm(path);
+    virtualFiles.set(key(normalized), file);
+    addChild(Path.directory(normalized), Path.withoutDirectory(normalized));
+  }
+
+  function addChild(dir:String, child:String):Void
+  {
+    var dirKey:String = key(dir);
+    var children:Null<Array<String>> = virtualDirs.get(dirKey);
+    if (children == null)
+    {
+      children = [];
+      virtualDirs.set(dirKey, children);
+      var parent:String = Path.directory(dir);
+      if (dirKey != key(modRoot) && parent != '' && key(parent) != dirKey) addChild(parent, Path.withoutDirectory(dir));
+    }
+    for (item in children)
+    {
+      if (item.toLowerCase() == child.toLowerCase()) return;
+    }
+    children.push(child);
+  }
+
+  static function norm(path:String):String
+  {
+    if (path == null) return '';
+    var result:String = path.replace('\\', '/');
+    while (result.contains('//'))
+      result = result.replace('//', '/');
+    while (result.startsWith('./'))
+      result = result.substr(2);
+    if (result.length > 1 && result.endsWith('/')) result = result.substr(0, result.length - 1);
+    return result;
+  }
+
+  static inline function key(path:String):String
+  {
+    return norm(path).toLowerCase();
+  }
+
+  public static function join(a:String, b:String):String
+  {
+    if (a == null || a == '') return norm(b);
+    return norm('$a/$b');
+  }
+}
+
+/**
+ * Un mod de Psych Engine encontrado en `mods/`.
+ */
+class PsychMod
+{
+  public var dir(default, null):String;
+  public var path(default, null):String;
+  public var title:String;
+  public var description:String = 'Mod de Psych Engine.';
+  public var songs:Array<PsychSong> = [];
+  public var characters:Array<String> = [];
+  public var stages:Array<String> = [];
+  public var weeks:Array<PsychWeek> = [];
+
+  public function new(dir:String, path:String)
+  {
+    this.dir = dir;
+    this.path = path;
+    this.title = dir;
+  }
+
+  /**
+   * Un archivo de este mod (relativo a su carpeta).
+   */
+  public function file(relative:String):String
+  {
+    return PsychModFileSystem.join(path, relative);
+  }
+}
+
+/**
+ * Una canción de un mod de Psych (`data/<canción>/`).
+ */
+class PsychSong
+{
+  public var id(default, null):String;
+  public var folderPath(default, null):String;
+  public var charts(default, null):Array<PsychChartFile>;
+  public var eventsPath:Null<String> = null;
+
+  public function new(id:String, folderPath:String, charts:Array<PsychChartFile>)
+  {
+    this.id = id;
+    this.folderPath = folderPath;
+    this.charts = charts;
+  }
+}
+
+/**
+ * Una semana de un mod de Psych (`weeks/<semana>.json`).
+ */
+class PsychWeek
+{
+  /**
+   * El id del nivel en V-Slice.
+   */
+  public var id(default, null):String;
+
+  /**
+   * El nombre del archivo en Psych (el de `images/storymenu/<semana>.png`).
+   */
+  public var fileName(default, null):String;
+
+  public var path(default, null):String;
+
+  public function new(id:String, fileName:String, path:String)
+  {
+    this.id = id;
+    this.fileName = fileName;
+    this.path = path;
+  }
+}
+
+typedef PsychChartFile =
+{
+  var difficulty:String;
+  var path:String;
+}
+
+typedef PsychSongFiles =
+{
+  var metadata:String;
+  var chart:String;
+}
+
+typedef PsychVirtualFile =
+{
+  /**
+   * Arma el texto del archivo (la conversión).
+   */
+  var build:Null<Void->Null<String>>;
+
+  /**
+   * O un archivo de verdad con otro nombre.
+   */
+  var alias:Null<String>;
+
+  var description:String;
+}
+#end

@@ -248,10 +248,18 @@ class PolymodHandler
   static function buildFileSystem():polymod.fs.ZipFileSystem
   {
     polymod.Polymod.onError = PolymodErrorHandler.onPolymodError;
+    #if (FEATURE_PSYCH_MODS && sys)
+    // Flux Slice: el sistema de archivos que también entiende los mods de Psych Engine.
+    return new flux.psych.PsychModFileSystem({
+      modRoot: MOD_FOLDER,
+      autoScan: true
+    });
+    #else
     return new ZipFileSystem({
       modRoot: MOD_FOLDER,
       autoScan: true
     });
+    #end
   }
 
   static function buildImports():Void
@@ -534,6 +542,10 @@ class PolymodHandler
     trace('Scanning the mods folder...');
 
     if (modFileSystem == null) modFileSystem = buildFileSystem();
+    #if (FEATURE_PSYCH_MODS && sys)
+    // Flux Slice: vuelve a buscar los mods de Psych Engine (por si se agregaron o cambiaron).
+    if (modFileSystem is flux.psych.PsychModFileSystem) cast(modFileSystem, flux.psych.PsychModFileSystem).refresh();
+    #end
 
     var modMetadata:Array<ModMetadata> = Polymod.scan({
       modRoot: MOD_FOLDER,

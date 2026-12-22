@@ -68,6 +68,13 @@ class GameOverSubState extends MusicBeatSubState
    */
   var boyfriend:Null<BaseCharacter> = null;
 
+  #if FEATURE_PSYCH_MODS
+  /**
+   * Flux Slice: el jugador que estaba cantando, si murió con otro personaje (de un mod de Psych).
+   */
+  var psychLivingBoyfriend:Null<BaseCharacter> = null;
+  #end
+
   /**
    * The invisible object in the scene which the camera focuses on.
    */
@@ -162,6 +169,11 @@ class GameOverSubState extends MusicBeatSubState
     else
     {
       boyfriend = parentPlayState?.currentStage?.getBoyfriend(true);
+      #if FEATURE_PSYCH_MODS
+      // Flux Slice: los personajes de Psych sin animaciones de muerte usan su personaje de game over.
+      psychLivingBoyfriend = boyfriend;
+      boyfriend = flux.psych.PsychGameOver.deathCharacter(boyfriend);
+      #end
       if (boyfriend != null)
       {
         boyfriend.canPlayOtherAnims = true;
@@ -401,6 +413,15 @@ class GameOverSubState extends MusicBeatSubState
             // Readd Boyfriend to the stage.
             boyfriend.isDead = false;
             remove(boyfriend);
+            #if FEATURE_PSYCH_MODS
+            // Flux Slice: vuelve el jugador de verdad (no el personaje de game over de Psych).
+            if (psychLivingBoyfriend != null && psychLivingBoyfriend != boyfriend)
+            {
+              boyfriend.destroy();
+              boyfriend = psychLivingBoyfriend;
+              boyfriend.isDead = false;
+            }
+            #end
             parentPlayState?.currentStage?.addCharacter(boyfriend, BF);
           }
 
@@ -616,6 +637,11 @@ class GameOverSubState extends MusicBeatSubState
   override public function destroy():Void
   {
     super.destroy();
+    #if FEATURE_PSYCH_MODS
+    // Flux Slice: si se salió sin reintentar, el jugador de verdad no volvió al escenario.
+    if (psychLivingBoyfriend != null && psychLivingBoyfriend != boyfriend) psychLivingBoyfriend.destroy();
+    psychLivingBoyfriend = null;
+    #end
     if (gameOverMusic != null)
     {
       gameOverMusic.stop();

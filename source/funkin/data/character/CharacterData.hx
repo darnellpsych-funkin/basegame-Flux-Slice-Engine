@@ -267,6 +267,11 @@ class CharacterDataParser
         case CharacterRenderType.AnimateAtlas:
           char = new AnimateAtlasCharacter(charId);
         case CharacterRenderType.MultiSparrow:
+          #if FEATURE_PSYCH_MODS
+          // Flux Slice: los personajes de mods de Psych Engine se ubican y se dibujan como en Psych.
+          if (flux.psych.PsychCharacter.isPsych(charData)) char = new flux.psych.PsychCharacter(charId);
+          else
+          #end
           char = new MultiSparrowCharacter(charId);
         case CharacterRenderType.Sparrow:
           char = new SparrowCharacter(charId);
