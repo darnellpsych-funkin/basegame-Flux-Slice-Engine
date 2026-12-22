@@ -515,7 +515,7 @@ class PsychNotes
             boyfriend.playAnimation('hurt', true, true);
           }
         }
-        game.callOnScripts('noteMiss', [id, (data.getDirection() : Int), psychType(data), false]);
+        game.callOnNoteScripts('noteMiss', [id, (data.getDirection() : Int), psychType(data), false], note);
         game.RecalculateRating(true);
         return;
       }
@@ -536,14 +536,14 @@ class PsychNotes
     var args:Array<Dynamic> = [id, (data.getDirection() : Int), psychType(data), false];
     if (mustPress)
     {
-      game.callOnScripts('goodNoteHitPre', args);
-      game.callOnScripts('goodNoteHit', args);
+      game.callOnNoteScripts('goodNoteHitPre', args, note);
+      game.callOnNoteScripts('goodNoteHit', args, note);
       game.RecalculateRating(false);
     }
     else
     {
-      game.callOnScripts('opponentNoteHitPre', args);
-      game.callOnScripts('opponentNoteHit', args);
+      game.callOnNoteScripts('opponentNoteHitPre', args, note);
+      game.callOnNoteScripts('opponentNoteHit', args, note);
     }
   }
 
@@ -568,7 +568,7 @@ class PsychNotes
     var map:Null<Map<String, Dynamic>> = extras.get(data);
     if (map != null && map.exists('missHealth')) event.healthChange = -PsychMods.float(map.get('missHealth'), -event.healthChange);
 
-    game.callOnScripts('noteMiss', [indexOf(note), (data.getDirection() : Int), psychType(data), false]);
+    game.callOnNoteScripts('noteMiss', [indexOf(note), (data.getDirection() : Int), psychType(data), false], note);
     game.RecalculateRating(true);
   }
 
@@ -671,13 +671,13 @@ class PsychNotes
         {
           if (mustPress)
           {
-            game.callOnScripts('goodNoteHitPre', args);
-            game.callOnScripts('goodNoteHit', args);
+            game.callOnNoteScripts('goodNoteHitPre', args, hold);
+            game.callOnNoteScripts('goodNoteHit', args, hold);
           }
           else
           {
-            game.callOnScripts('opponentNoteHitPre', args);
-            game.callOnScripts('opponentNoteHit', args);
+            game.callOnNoteScripts('opponentNoteHitPre', args, hold);
+            game.callOnNoteScripts('opponentNoteHit', args, hold);
           }
         }
       }

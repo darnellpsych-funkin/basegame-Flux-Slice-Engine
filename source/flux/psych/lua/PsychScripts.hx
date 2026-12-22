@@ -14,6 +14,8 @@ import flux.psych.PsychModFileSystem.PsychMod;
  * 4. `custom_notetypes/<tipo>.lua` de los tipos de nota del chart.
  * 5. `custom_events/<evento>.lua` de los eventos del chart.
  * 6. `data/<canción>/*.lua`.
+ *
+ * En cada lugar valen todas las extensiones de `extensions()` (`.lua`, y con Luau `.luauc` y `.luau`).
  */
 class PsychScripts
 {
@@ -172,9 +174,36 @@ class PsychScripts
   }
 
   /**
-   * Los `.lua` de una carpeta en los mods (como `Mods.directoriesWithFile` de Psych).
+   * Las extensiones de los scripts que se cargan solos: `.lua`, y con Luau también `.luauc` (el Lua de
+   * Psych en Luau) y `.luau`.
    */
-  public static function luaFilesIn(folder:String):Array<String>
+  public static function extensions():Array<String>
+  {
+    var result:Array<String> = ['.lua'];
+    #if LUAU_ALLOWED
+    result.push('.luauc');
+    result.push('.luau');
+    #end
+    return result;
+  }
+
+  /**
+   * Si un archivo es un script que se carga solo (por su extensión).
+   */
+  public static function isScriptFile(file:String):Bool
+  {
+    var lower:String = file.toLowerCase();
+    for (ext in extensions())
+    {
+      if (lower.endsWith(ext)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Los scripts de una carpeta en los mods (como `Mods.directoriesWithFile` de Psych).
+   */
+  public static function scriptFilesIn(folder:String):Array<String>
   {
     var result:Array<String> = [];
     for (mod in modsForFolders())
@@ -184,7 +213,7 @@ class PsychScripts
       files.sort((a, b) -> a < b ? -1 : (a > b ? 1 : 0));
       for (file in files)
       {
-        if (file.toLowerCase().endsWith('.lua')) result.push(PsychModFileSystem.join(path, file));
+        if (isScriptFile(file)) result.push(PsychModFileSystem.join(path, file));
       }
     }
     return result;
@@ -202,20 +231,30 @@ class PsychScripts
       if (path != null && !result.contains(path)) result.push(path);
     }
 
-    for (path in luaFilesIn('scripts')) push(path);
+    function pushNamed(name:String):Bool
+    {
+      var found:Bool = false;
+      for (ext in extensions())
+      {
+        var path:Null<String> = findModFile(name + ext);
+        if (path != null)
+        {
+          push(path);
+          found = true;
+        }
+      }
+      return found;
+    }
+
+    for (path in scriptFilesIn('scripts')) push(path);
     for (stage in stageNames)
     {
-      var found:Null<String> = findModFile('stages/$stage.lua');
-      if (found != null)
-      {
-        push(found);
-        break;
-      }
+      if (pushNamed('stages/$stage')) break;
     }
-    for (character in characters) push(findModFile('characters/$character.lua'));
-    for (type in noteTypes) push(findModFile('custom_notetypes/$type.lua'));
-    for (event in events) push(findModFile('custom_events/$event.lua'));
-    for (path in luaFilesIn('data/$songId')) push(path);
+    for (character in characters) pushNamed('characters/$character');
+    for (type in noteTypes) pushNamed('custom_notetypes/$type');
+    for (event in events) pushNamed('custom_events/$event');
+    for (path in scriptFilesIn('data/$songId')) push(path);
     return result;
   }
 

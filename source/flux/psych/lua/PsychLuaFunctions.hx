@@ -58,6 +58,10 @@ class PsychLuaFunctions
   static function findScript(file:String, ext:String = '.lua'):Null<String>
   {
     var funk:Null<PsychLua> = caller();
+    #if LUAU_ALLOWED
+    // Un `.luauc` también es un script de Lua de Psych (addLuaScript('scripts/algo.luauc')).
+    if (ext == '.lua' && flux.psych.scripts.PsychLuauClassic.isClassic(file)) ext = flux.psych.scripts.PsychLuauClassic.EXTENSION;
+    #end
     if (!file.endsWith(ext)) file += ext;
     return PsychScripts.findScriptFile(file, funk?.modFolder);
   }
@@ -100,7 +104,9 @@ class PsychLuaFunctions
     funk.addLocalCallback("callOnHScript",
       function(funcName:String, ?args:Array<Dynamic> = null, ?ignoreStops = false, ?ignoreSelf:Bool = true, ?excludeScripts:Array<String> = null,
           ?excludeValues:Array<Dynamic> = null) {
-        return PsychLuaUtils.Function_Continue;
+        if (excludeScripts == null) excludeScripts = [];
+        if (ignoreSelf && !excludeScripts.contains(funk.scriptName)) excludeScripts.push(funk.scriptName);
+        return game?.callOnHScript(funcName, args, ignoreStops, excludeScripts, excludeValues);
       });
 
     funk.addLocalCallback("getModSetting", function(saveTag:String, ?modName:String = null) {

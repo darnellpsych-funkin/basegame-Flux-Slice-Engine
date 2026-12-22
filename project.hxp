@@ -468,6 +468,15 @@ class Project extends HXProject
   static final FEATURE_PSYCH_LUA:FeatureFlag = "FEATURE_PSYCH_LUA";
 
   /**
+   * `-DFEATURE_PSYCH_LUAU`
+   * Flux Slice: if this flag is enabled, Psych Engine mods can also use `.luau` scripts (Luau, Roblox's Lua,
+   * compiled into the game, using the game's objects directly) and `.luauc` scripts (Psych's Lua functions on Luau).
+   * It also defines `LUAU_ALLOWED`, the name the Luau files shared with Flux Engine use.
+   * See `source/flux/scripting/FluxLuau.hx` and `source/flux/psych/scripts`.
+   */
+  static final FEATURE_PSYCH_LUAU:FeatureFlag = "FEATURE_PSYCH_LUAU";
+
+  /**
    * `-DFEATURE_SCREENSHOTS`
    * If this flag is enabled, the game will support the screenshots feature.
    */
@@ -880,6 +889,9 @@ class Project extends HXProject
     // Flux Slice: Psych Engine Lua scripts (LuaJIT has builds for desktop and mobile).
     FEATURE_PSYCH_LUA.apply(this, FEATURE_PSYCH_MODS.isEnabled(this) && (isDesktop() || isMobile()));
 
+    // Flux Slice: Luau scripts (Luau is compiled into the game with hxcpp, so desktop and mobile).
+    FEATURE_PSYCH_LUAU.apply(this, FEATURE_PSYCH_LUA.isEnabled(this) && (isDesktop() || isMobile()));
+
     // Video playback should be enabled on desktop, web, and mobile.
     FEATURE_VIDEO_PLAYBACK.apply(this, true);
 
@@ -1024,6 +1036,12 @@ class Project extends HXProject
     // Disable a macro in Lime that generates a random number for Assets.cache.version every build.
     // This doesn't seem to be of any use and it causes lime.utils.AssetCache to be re-compiled on every build.
     setHaxedef("lime_disable_assets_version");
+
+    // Flux Slice: the Luau files shared with Flux Engine check `LUAU_ALLOWED`.
+    if (FEATURE_PSYCH_LUAU.isEnabled(this))
+    {
+      setHaxedef("LUAU_ALLOWED");
+    }
 
     // Enable stack trace tracking. Good for debugging but has a (minor) performance impact.
     setHaxedef("HXCPP_CHECK_POINTER");
