@@ -253,7 +253,7 @@ class Interp {
 
 	function setVar( name : String, v : Dynamic ) {
 		if( specialObject != null && specialObject.obj != null && specialObjectsFields.contains( name ) ) 
-			flux.scripting.FluxFields.set(specialObject.obj, name, v); // Flux Slice
+			flux.scripting.FluxFields.set(specialObject.obj, name, v); // Flux
 		else
 			variables.set(name,v);
 	}
@@ -407,9 +407,9 @@ class Interp {
 		}
 	}
 
-	/** Flux Engine: ver EFunction. Si no es null, los errores de las funciones llamadas desde Haxe se avisan acá. */
+	/** Flux: ver EFunction. Si no es null, los errores de las funciones llamadas desde Haxe se avisan acá. */
 	public var onCallbackError : String->Void = null;
-	/** Flux Engine: funciones del script (o código de arriba de todo) que se están ejecutando ahora */
+	/** Flux: funciones del script (o código de arriba de todo) que se están ejecutando ahora */
 	static var runningCalls : Int = 0;
 
 	public function execute( expr : Expr ) : Dynamic {
@@ -555,7 +555,7 @@ class Interp {
 	}*/
 
 	/**
-	 * Flux Engine: si un bloque tiene una función adentro, sus variables van en un mapa propio. Así la función las sigue
+	 * Flux: si un bloque tiene una función adentro, sus variables van en un mapa propio. Así la función las sigue
 	 * viendo aunque el bloque ya haya terminado (un tween, un timer...) y cada vuelta de un `for` tiene las suyas.
 	 */
 	static var functionBlocks : haxe.ds.ObjectMap<Dynamic, Bool> = new haxe.ds.ObjectMap();
@@ -591,13 +591,13 @@ class Interp {
 		return false;
 	}
 
-	/** Flux Engine: abre un mapa nuevo para las variables que se declaren desde acá. */
+	/** Flux: abre un mapa nuevo para las variables que se declaren desde acá. */
 	function openScope() : Void {
 		localsOuter = localsOuter == null ? [locals] : [locals].concat(localsOuter);
 		locals = new Map();
 	}
 
-	/** Flux Engine: cierra los mapas que quedaron abiertos (un `break` o un error en medio de un bloque). */
+	/** Flux: cierra los mapas que quedaron abiertos (un `break` o un error en medio de un bloque). */
 	function closeScopes( old : Int, savedLocals : Map<String,Dynamic>, savedOuter : Array<Map<String,Dynamic>> ) : Void {
 		if( locals == savedLocals )
 			return;
@@ -606,7 +606,7 @@ class Interp {
 		localsOuter = savedOuter;
 	}
 
-	/** Flux Engine: olvida las variables declaradas desde `old` sin sacarlas de su mapa. */
+	/** Flux: olvida las variables declaradas desde `old` sin sacarlas de su mapa. */
 	function forget( old : Int ) : Void {
 		while( declared.length > old )
 			declared.pop();
@@ -651,13 +651,13 @@ class Interp {
 			return localGet(id);
 		if( specialObject != null && specialObject.obj != null && specialObjectsFields.contains(id) )
 		{
-			var field = flux.scripting.FluxFields.get(specialObject.obj,id); // Flux Slice
+			var field = flux.scripting.FluxFields.get(specialObject.obj,id); // Flux
 			return field;
 		}
 		var v = finalVariables.get(id);
 		if( v == null )
 			v = variables.get(id);
-		// Flux Engine: una variable que vale null (y el propio null) existe, no es "desconocida"
+		// Flux: una variable que vale null (y el propio null) existe, no es "desconocida"
 		if( v==null && !finalVariables.exists(id) && !variables.exists(id) )
 			error(EUnknownVariable(id));
 		return v;
@@ -829,7 +829,7 @@ class Interp {
 		case EBlock(exprs):
 			var old = declared.length;
 			var v = null;
-			// Flux Engine: ver functionBlocks
+			// Flux: ver functionBlocks
 			var scoped = hasFunction(exprs), savedLocals = locals, savedOuter = localsOuter;
 			if( scoped )
 				openScope();
@@ -1102,7 +1102,7 @@ class Interp {
 				else if( p.value == null )
 					minParams++;
 			
-			// Flux Engine: las que tienen otra función adentro van con el intérprete (ver functionBlocks)
+			// Flux: las que tienen otra función adentro van con el intérprete (ver functionBlocks)
 			if (compiled && name != null && !compiledExprFuncCache.exists(name) && depth == 0 && !hasFunction(fexpr)) {
 				compiledExprFuncCache.set(name, compileReturn(fexpr));
 			}
@@ -1136,7 +1136,7 @@ class Interp {
  					}
 					else break;
 				}
-				// Flux Engine: los argumentos de más se ignoran (como en hscript), así function() sirve de callback
+				// Flux: los argumentos de más se ignoran (como en hscript), así function() sirve de callback
 				if( copyArgs.length > params.length ) 
 					copyArgs.splice(params.length, copyArgs.length - params.length);
 					
@@ -1188,7 +1188,7 @@ class Interp {
 					throw e;
 					#end
 				}
-				// Flux Engine: el mapa es de esta llamada y lo pueden estar usando otras funciones
+				// Flux: el mapa es de esta llamada y lo pueden estar usando otras funciones
 				me.forget(oldDecl);
 				me.locals = old;
 				me.localsOuter = oldOuter;
@@ -1203,7 +1203,7 @@ class Interp {
 					returnedNothing = true;
 				return r;
 			};
-			// Flux Engine: si Haxe llama esta función (tween, timer, onUpdate...) y falla, el error se
+			// Flux: si Haxe llama esta función (tween, timer, onUpdate...) y falla, el error se
 			// avisa por onCallbackError en vez de tirar la excepción (que cerraría el juego). Si ya hay
 			// código del script corriendo, el error sigue su camino normal (try/catch del script).
 			var body = f;
@@ -1407,7 +1407,7 @@ class Interp {
 
 				if( matchedThisCase ) {
 					match = true;
-					// Flux Engine: las variables del `case` quedan para las funciones que lo usan después
+					// Flux: las variables del `case` quedan para las funciones que lo usan después
 					var scoped = declared.length > declOld && hasFunction(c.expr), savedLocals = locals, savedOuter = localsOuter;
 					if( scoped ) {
 						openScope();
@@ -2175,7 +2175,7 @@ class Interp {
 
 	function forLoop(n,n2,it,e) {
 		var old = declared.length;
-		// Flux Engine: con una función adentro, cada vuelta tiene sus variables
+		// Flux: con una función adentro, cada vuelta tiene sus variables
 		var scoped = hasFunction(e), savedLocals = locals, savedOuter = localsOuter;
 		if( !scoped ) {
 			declared.push({ n : n, old : locals.get(n) });
@@ -2238,12 +2238,12 @@ class Interp {
 
 	inline function get( o : Dynamic, f : String ) : Dynamic {
 		if( o == null ) error(EInvalidAccess(f));
-		return flux.scripting.FluxFields.get(o,f); // Flux Slice
+		return flux.scripting.FluxFields.get(o,f); // Flux
 	}
 
 	inline function set( o : Dynamic, f : String, v : Dynamic ) : Dynamic {
 		if( o == null ) error(EInvalidAccess(f));
-		flux.scripting.FluxFields.set(o,f,v); // Flux Slice
+		flux.scripting.FluxFields.set(o,f,v); // Flux
 		return v;
 	}
 
@@ -2287,7 +2287,7 @@ class Interp {
 		}
 		if( c == null ) error(EInvalidAccess(cl));
 
-		return flux.scripting.FluxFields.create(c,args); // Flux Slice
+		return flux.scripting.FluxFields.create(c,args); // Flux
 	}
 
 	function generateSpecialObjectFields() {
@@ -2304,7 +2304,7 @@ class Interp {
 			var fields : Array< String > = [];
 
 			if( type == "instance")
-				fields = try flux.scripting.FluxFields.fieldsOf(specialObject.obj).copy() catch(e) []; // Flux Slice
+				fields = try flux.scripting.FluxFields.fieldsOf(specialObject.obj).copy() catch(e) []; // Flux
 			else if( type == "class")
 				fields = try Type.getClassFields(specialObject.obj) catch(e) [];
 			else if( type == "enum")

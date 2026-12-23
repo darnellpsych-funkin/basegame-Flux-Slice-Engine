@@ -271,7 +271,7 @@ end
   La cámara de la escena es `escena.view` (`setProperty('escena.view.fov', 80)`), y la escena es un sprite (`alpha`, `cameras`, shaders).
 - En un celular, `make3DScene('escena', 640, 360)` dibuja con menos píxeles y anda mejor.
 - **Con las clases de FoxLite** (para todo lo demás): `import foxlite.FoxScene;`, `import foxlite.loaders.FoxGLTFLoader;`... en `.hx`, `.hxs`,
-  `.rhx`, `.nx`, `.flux`..., y en los `.hxc` de los mods de V-Slice (ahí, primero `FoxRenderer.initLibs()`). Los mods de V-Slice que
+  `.rhx`, `.nx`, `.flux`..., y en los `.hxc` de los mods de V-Slice (no hace falta llamar a `FoxRenderer.initLibs()`). Los mods de V-Slice que
   usan FoxLite como dependencia usan el del juego, que va compilado: no hace falta instalarlo aparte.
 
 **Todavía no:** diálogos, crear notas desde un script (`new Note(...)`), skins de notas y splashes del mod

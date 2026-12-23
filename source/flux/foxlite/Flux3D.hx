@@ -69,6 +69,12 @@ class Flux3D
     trace(message);
 
   /**
+   * Por qué un sprite no se puede poner en una escena, o `null` si se puede. Lo conecta cada engine.
+   */
+  public static dynamic function spriteProblem(sprite:FlxSprite):Null<String>
+    return null;
+
+  /**
    * Los materiales pueden tener niebla (ver `Flux3DScene`).
    */
   static final FLAGS:Array<String> = ['FOG'];
@@ -377,6 +383,12 @@ class Flux3D
       return null;
     }
     var source:FlxSprite = object;
+    var problem:Null<String> = spriteProblem(source);
+    if (problem != null)
+    {
+      onError('make3DSprite: "$sprite" $problem');
+      return null;
+    }
     var tall:Float = source.frameHeight * Math.abs(source.scale.y);
     var pixelSize:Float = (size == null || size <= 0 || tall <= 0) ? 0.01 : size / tall;
     return addTo(target, tag, new Flux3DSprite(source, pixelSize, light == false ? FLAGS.concat(['UNSHADED']) : FLAGS), x, y, z);

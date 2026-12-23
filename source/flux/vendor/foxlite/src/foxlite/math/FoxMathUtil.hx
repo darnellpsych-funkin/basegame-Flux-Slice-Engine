@@ -6,6 +6,7 @@ import foxlite.renderer.FoxRenderer;
 import foxlite.texture.FoxCubemapSide;
 import openfl.geom.Matrix3D;
 import openfl.geom.Vector3D;
+#if flux_foxlite using flux.foxlite.FoxCompat; #end // Flux: OpenFL 9.3.3 no trae algunas funciones
 
 // If you're wondering why there's different names for each created matrix in the functions
 // it's because for some reason if they have the same name, their values get overwriten

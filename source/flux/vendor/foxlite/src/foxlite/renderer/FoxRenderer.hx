@@ -386,14 +386,19 @@ class FoxRenderer {
 		Gets and updates the `Context3D` that can be used to do most OpenGL operations.
 		This contains a `WebGLRenderContext`, meaning things can be limited
 	**/
-	public inline static function getContext() {
+	public #if !flux_foxlite inline #end static function getContext():Context3D {
 		#if foxlite_polymod
 		context = FlxG.stage.context3D; // Good thing I used FlxG instead of Lib first, i didn't know it was blacklisted.
 		#else
 		context = openfl.Lib.current.stage.context3D;
 		#end
+		#if flux_foxlite
+		if(!FoxRenderer.initialized && !__initializing) initLibs(); // Flux: queda lista sola, la primera vez que se usa
+		#end
 		return context; 
 	}
+
+	static var __initializing:Bool = false;
 
 	/**
 		Gets the current lime window the game is running on.
@@ -425,7 +430,8 @@ class FoxRenderer {
 		Initializes static classes
 	**/
 	public static function initLibs() {
-		if(FoxRenderer.initialized) return;
+		if(FoxRenderer.initialized || __initializing) return;
+		__initializing = true;
 		#if flux_foxlite flux.foxlite.FluxFoxLite.setPaths(); #end // Flux: los archivos de los mods
 		trace('---------------     Initializing Libs     ---------------');
 		FoxMathUtil.staticInit();
@@ -439,6 +445,7 @@ class FoxRenderer {
 		trace(BoundingBox.__tempBounds2);
 		#end
 		onInit.dispatch();
+		__initializing = false;
 		trace('--------------- Finished Initializing Libs ---------------');
 	}
 
