@@ -83,7 +83,7 @@ class PsychNotes
   }
 
   /**
-   * Guarda dónde están las flechas al empezar la canción.
+   * Guarda dónde van las flechas al empezar la canción. (El juego base las sube 10 y las hace entrar bajando.)
    */
   public static function recordHomes():Void
   {
@@ -94,7 +94,7 @@ class PsychNotes
       var line:Null<Strumline> = lines[i];
       if (line == null) continue;
       for (strum in line.strumlineNotes.members)
-        homes[i].push(strum == null ? FlxPoint.get() : FlxPoint.get(strum.x, strum.y));
+        homes[i].push(strum == null ? FlxPoint.get() : FlxPoint.get(strum.x, strum.alpha == 0 ? strum.y + 10 : strum.y));
     }
   }
 

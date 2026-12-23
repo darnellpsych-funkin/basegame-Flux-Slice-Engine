@@ -100,6 +100,17 @@ class PsychModFileSystem extends SysZipFileSystem
     return null;
   }
 
+  function modByPath(path:String):Null<PsychMod>
+  {
+    ensureScanned();
+    var pathKey:String = key(path);
+    for (mod in mods)
+    {
+      if (key(mod.path) == pathKey) return mod;
+    }
+    return null;
+  }
+
   /**
    * Vuelve a buscar los mods de Psych (por ejemplo al recargar los mods con F5).
    */
@@ -146,12 +157,20 @@ class PsychModFileSystem extends SysZipFileSystem
   }
 
   /**
+   * Los bytes de un archivo de verdad, o `null`.
+   */
+  public function rawBytes(path:Null<String>):Null<Bytes>
+  {
+    if (path == null || !super.exists(path) || super.isDirectory(path)) return null;
+    return super.getFileBytes(path);
+  }
+
+  /**
    * El texto de un archivo de verdad, o `null`.
    */
   public function readText(path:Null<String>):Null<String>
   {
-    if (path == null || !super.exists(path)) return null;
-    var bytes:Null<Bytes> = super.getFileBytes(path);
+    var bytes:Null<Bytes> = rawBytes(path);
     return bytes == null ? null : bytes.toString();
   }
 
@@ -231,6 +250,17 @@ class PsychModFileSystem extends SysZipFileSystem
       lower.push(item.toLowerCase());
     }
     return result;
+  }
+
+  /**
+   * Los archivos de un mod para Polymod. Los `.hx` de un mod de Psych no se muestran: son scripts de Psych
+   * (los carga `PsychScripts`) y Polymod los leería como clases de V-Slice, con un error por cada uno.
+   */
+  override public function readDirectoryRecursive(path:String):Array<String>
+  {
+    var files:Array<String> = super.readDirectoryRecursive(path);
+    if (modByPath(path) == null) return files;
+    return files.filter(file -> !file.toLowerCase().endsWith('.hx'));
   }
 
   override public function getFileBytes(path:String):Null<Bytes>
@@ -321,6 +351,52 @@ class PsychModFileSystem extends SysZipFileSystem
     return result;
   }
 
+  /**
+   * La extensión de un script (un escenario de Psych puede ser solo un script), o `''`.
+   */
+  static function scriptExtension(file:String):String
+  {
+    #if FEATURE_PSYCH_LUA
+    var extensions:Array<String> = flux.psych.lua.PsychScripts.extensions();
+    #else
+    var extensions:Array<String> = ['.lua', '.hx'];
+    #end
+    var lower:String = file.toLowerCase();
+    var best:String = '';
+    for (ext in extensions)
+    {
+      if (lower.endsWith(ext) && ext.length > best.length) best = file.substr(file.length - ext.length);
+    }
+    return best;
+  }
+
+  /**
+   * El personaje del juego base que va en lugar de uno de Psych cuya imagen no está ni en los mods ni en el juego,
+   * o `null` si la imagen está (o no hay con qué reemplazarlo).
+   */
+  function builtinCharacter(id:String, json:Dynamic):Null<String>
+  {
+    var image:String = PsychMods.string(json?.image, 'characters/BOYFRIEND').split(',')[0].trim();
+    for (dir in rawList(modRoot))
+    {
+      var path:String = join(join(modRoot, dir), 'images/$image');
+      if (super.exists('$path.png') || super.exists('$path/Animation.json')) return null;
+    }
+    if (Assets.exists(Paths.image(image))) return null;
+
+    var builtin:Null<String> = PsychMods.BUILTIN_CHARACTER_IMAGES.get(image.toLowerCase());
+    for (option in [id.toLowerCase(), builtin])
+    {
+      if (option != null && Assets.exists(Paths.json('characters/$option')))
+      {
+        trace(' PSYCH '.bold() + ' La imagen "$image" del personaje "$id" no está: va el personaje "$option" del juego base.');
+        return option == id.toLowerCase() ? id : option;
+      }
+    }
+    trace(' PSYCH '.bold() + ' La imagen "$image" del personaje "$id" no está en el mod ni en el juego.');
+    return null;
+  }
+
   function looksLikePsychMod(modPath:String):Bool
   {
     for (item in ['pack.json', 'weeks', 'characters', 'stages', 'custom_events', 'custom_notetypes'])
@@ -362,15 +438,19 @@ class PsychModFileSystem extends SysZipFileSystem
       var path:String = join(charactersPath, file);
       mod.characters.push(id);
       characterFiles.set(id, path);
-      addGenerated(join(mod.path, 'data/characters/$id.json'), 'el personaje "$id"', () -> PsychConvert.character(this, id, readJson(path)));
+      // Muchos mods usan las imágenes de los personajes de Psych, que en el juego base son otras: va el personaje
+      // del juego base.
+      var builtin:Null<String> = builtinCharacter(id, readJson(path));
+      if (builtin == id) continue;
+      addGenerated(join(mod.path, 'data/characters/$id.json'), 'el personaje "$id"',
+        () -> builtin == null ? PsychConvert.character(this, id, readJson(path)) : Assets.getText(Paths.json('characters/$builtin')));
     }
 
     // Escenarios (con JSON, o solo con scripts)
     var stagesPath:String = join(mod.path, 'stages');
     for (file in rawList(stagesPath))
     {
-      var lower:String = file.toLowerCase();
-      var ext:String = lower.endsWith('.json') ? '.json' : (lower.endsWith('.lua') ? '.lua' : (lower.endsWith('.hx') ? '.hx' : ''));
+      var ext:String = file.toLowerCase().endsWith('.json') ? '.json' : scriptExtension(file);
       if (ext == '') continue;
       var id:String = file.substr(0, file.length - ext.length);
       if (ext == '.json') stageFiles.set(id, join(stagesPath, file));

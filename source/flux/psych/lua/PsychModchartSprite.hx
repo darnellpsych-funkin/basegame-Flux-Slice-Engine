@@ -1,17 +1,26 @@
 package flux.psych.lua;
 
 #if FEATURE_PSYCH_LUA
-import flixel.FlxSprite;
+import animate.FlxAnimate;
+import flixel.FlxCamera;
+import flixel.math.FlxMatrix;
 import flixel.text.FlxText;
 import flixel.util.FlxColor;
 
 /**
  * Flux Slice: el `ModchartSprite` de Psych Engine 1.0.4 (ShadowMario, Apache 2.0): los sprites de
- * `makeLuaSprite` y `makeAnimatedLuaSprite`, con offsets por animación.
+ * `makeLuaSprite` y `makeAnimatedLuaSprite`, con offsets por animación. También es el `ModchartAnimateSprite`
+ * (`makeFlxAnimateSprite`) y el `FlxAnimate` de los scripts: los atlas de Animate van con flixel-animate, la
+ * librería del juego base, puestos como en Psych.
  */
-class PsychModchartSprite extends FlxSprite
+class PsychModchartSprite extends FlxAnimate
 {
   public var animOffsets:Map<String, Array<Float>> = new Map<String, Array<Float>>();
+
+  /**
+   * `matX` y `matY` de `addAnimationBySymbol`: cuánto se corre el símbolo en cada animación.
+   */
+  var symbolOffsets:Map<String, Array<Float>> = new Map<String, Array<Float>>();
 
   public function new(?x:Float = 0, ?y:Float = 0)
   {
@@ -30,6 +39,51 @@ class PsychModchartSprite extends FlxSprite
   public function addOffset(name:String, x:Float, y:Float):Void
   {
     animOffsets.set(name, [x, y]);
+  }
+
+  /**
+   * Una animación con un símbolo de un atlas de Animate (`anim.addBySymbol` y `anim.addBySymbolIndices` de Psych).
+   */
+  public function addSymbol(name:String, symbol:String, ?indices:Array<Int>, frameRate:Float = 24, looped:Bool = false, matX:Float = 0, matY:Float = 0):Void
+  {
+    if (indices == null) anim.addBySymbol(name, symbol, frameRate, looped);
+    else
+      anim.addBySymbolIndices(name, symbol, indices, frameRate, looped);
+    if (matX != 0 || matY != 0) symbolOffsets.set(name, [matX, matY]);
+    else
+      symbolOffsets.remove(name);
+  }
+
+  /**
+   * `loadAtlas` de Psych: la carpeta de un atlas de Animate.
+   */
+  public function loadAtlas(folder:String):Void
+  {
+    PsychLuaPaths.loadAnimateAtlas(this, folder);
+  }
+
+  /**
+   * Psych dibuja un atlas de Animate desde el punto (0, 0) del símbolo; flixel-animate, desde la esquina de lo que se
+   * ve en la animación.
+   */
+  override function prepareDrawMatrix(matrix:FlxMatrix, camera:FlxCamera):Void
+  {
+    if (isAnimate && !applyStageMatrix && timeline != null)
+    {
+      @:privateAccess var bounds = timeline._bounds;
+      var extra:Null<Array<Float>> = symbolOffsets.get(animation.name ?? '');
+      matrix.translate(bounds.x + (extra == null ? 0 : extra[0]), bounds.y + (extra == null ? 0 : extra[1]));
+    }
+    super.prepareDrawMatrix(matrix, camera);
+  }
+
+  override public function updateHitbox():Void
+  {
+    super.updateHitbox();
+    if (!isAnimate) return;
+    // El tamaño y el giro son desde el punto (0, 0), como en Psych.
+    offset.set();
+    origin.set();
   }
 }
 

@@ -10,10 +10,10 @@ import funkin.ui.MusicBeatSubState;
 
 /**
  * Flux Slice: las demás funciones de Psych Engine 1.0.4 (ShadowMario, Apache 2.0): sub-estados propios
- * (`openCustomSubstate`), Discord, logros, traducciones, HScript y atlas de Animate.
+ * (`openCustomSubstate`), Discord, logros, traducciones y atlas de Animate.
  *
- * Lo que el juego base todavía no tiene existe igual (no hace nada o avisa con `luaDebugMode`), porque en
- * Lua llamar a una función que no existe rompe todo el resto de la función del script.
+ * Lo que el juego base no tiene (los logros de Psych, por ejemplo) existe igual y no hace nada, porque en Lua
+ * llamar a una función que no existe rompe todo el resto de la función del script.
  */
 class PsychLuaMisc
 {
@@ -32,11 +32,6 @@ class PsychLuaMisc
   static inline function luaTrace(text:String, ignoreCheck:Bool = false, deprecated:Bool = false, color:FlxColor = FlxColor.WHITE):Void
   {
     PsychLua.luaTrace(text, ignoreCheck, deprecated, color);
-  }
-
-  static function notYet(name:String):Void
-  {
-    luaTrace('$name: todavía no está en Flux Slice.', false, false, FlxColor.RED);
   }
 
   public static function register():Void
@@ -80,37 +75,41 @@ class PsychLuaMisc
     });
     add("getFileTranslation", function(key:String) return 'images/$key');
 
-    // HScript desde Lua
-    add("runHaxeCode", function(codeToRun:String, ?varsToBring:Any = null, ?funcToRun:String = null, ?funcArgs:Array<Dynamic> = null) {
-      notYet('runHaxeCode');
-      return null;
-    });
-    add("runHaxeFunction", function(funcToRun:String, ?funcArgs:Array<Dynamic> = null) {
-      notYet('runHaxeFunction');
-      return null;
-    });
-    add("addHaxeLibrary", function(libName:String, ?libPackage:String = '') {});
-
-    // Atlas de Animate (flxanimate de Psych)
+    // Atlas de Animate (`FlxAnimateFunctions` de Psych), con flixel-animate.
     add("makeFlxAnimateSprite", function(tag:String, ?x:Float = 0, ?y:Float = 0, ?loadFolder:String = null) {
-      notYet('makeFlxAnimateSprite');
-      var spr:PsychModchartSprite = new PsychModchartSprite(x, y);
       tag = tag.replace('.', '');
       PsychLuaUtils.destroyObject(tag);
+      var spr:PsychModchartSprite = new PsychModchartSprite(x, y);
+      if (loadFolder != null) loadAtlas('makeFlxAnimateSprite', spr, loadFolder);
       variables.set(tag, spr);
     });
     add("loadAnimateAtlas", function(tag:String, folderOrImg:String, ?spriteJson:String = null, ?animationJson:String = null) {
-      notYet('loadAnimateAtlas');
+      loadAtlas('loadAnimateAtlas', variables.get(tag), folderOrImg, spriteJson, animationJson);
     });
     add("addAnimationBySymbol", function(tag:String, name:String, symbol:String, ?framerate:Float = 24, ?loop:Bool = false, ?matX:Float = 0, ?matY:Float = 0) {
-      notYet('addAnimationBySymbol');
-      return false;
+      return addSymbol(tag, name, symbol, null, framerate, loop, matX, matY);
     });
     add("addAnimationBySymbolIndices",
       function(tag:String, name:String, symbol:String, ?indices:Any = null, ?framerate:Float = 24, ?loop:Bool = false, ?matX:Float = 0, ?matY:Float = 0) {
-        notYet('addAnimationBySymbolIndices');
-        return false;
+        return addSymbol(tag, name, symbol, PsychLuaUtils.parseIndices(indices), framerate, loop, matX, matY);
       });
+  }
+
+  static function loadAtlas(funcName:String, sprite:Dynamic, folder:String, ?spriteJson:String, ?animationJson:String):Void
+  {
+    if (!Std.isOfType(sprite, animate.FlxAnimate)) return;
+    if (!PsychLuaPaths.loadAnimateAtlas(sprite, folder, spriteJson, animationJson))
+      PsychLua.luaTrace('$funcName: Animate atlas "$folder" not found!', false, false, FlxColor.RED);
+  }
+
+  static function addSymbol(tag:String, name:String, symbol:String, indices:Null<Array<Int>>, frameRate:Float, loop:Bool, matX:Float, matY:Float):Bool
+  {
+    var obj:Dynamic = variables.get(tag);
+    if (!Std.isOfType(obj, PsychModchartSprite)) return false;
+    var sprite:PsychModchartSprite = cast obj;
+    sprite.addSymbol(name, symbol, indices, frameRate, loop, matX, matY);
+    if (sprite.animation.curAnim == null) sprite.playAnim(name, true);
+    return true;
   }
 }
 

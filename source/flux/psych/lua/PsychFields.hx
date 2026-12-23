@@ -74,6 +74,7 @@ class PsychFields
     if (Std.isOfType(obj, BaseCharacter)) return getCharacterField(cast obj, field);
     if (Std.isOfType(obj, HealthIcon)) return getIconField(cast obj, field);
     if (Std.isOfType(obj, PsychStaticView)) return (obj : PsychStaticView).getMember(field);
+    if (Std.isOfType(obj, animate.FlxAnimateController)) return getAnimateField(cast obj, field);
     return UNHANDLED;
   }
 
@@ -97,6 +98,32 @@ class PsychFields
     if (Std.isOfType(obj, HealthIcon)) return setIconField(cast obj, field, value);
     if (Std.isOfType(obj, PsychStaticView)) return (obj : PsychStaticView).setMember(field, value);
     return false;
+  }
+
+  //
+  // Atlas de Animate (`anim` del FlxAnimate de Psych)
+  //
+
+  static function getAnimateField(controller:animate.FlxAnimateController, field:String):Dynamic
+  {
+    @:privateAccess var sprite:Dynamic = controller._sprite;
+    if (!Std.isOfType(sprite, PsychModchartSprite)) return UNHANDLED;
+    var owner:PsychModchartSprite = cast sprite;
+    return switch (field)
+    {
+      case 'addBySymbol':
+        function(name:String, symbol:String, ?frameRate:Float = 24, ?looped:Bool = true, ?x:Float = 0, ?y:Float = 0) {
+          owner.addSymbol(name, symbol, null, frameRate, looped, x, y);
+        };
+      case 'addBySymbolIndices':
+        function(name:String, symbol:String, indices:Array<Int>, ?frameRate:Float = 24, ?looped:Bool = true, ?x:Float = 0, ?y:Float = 0) {
+          owner.addSymbol(name, symbol, indices, frameRate, looped, x, y);
+        };
+      case 'curSymbol' | 'curInstance': owner.isAnimate ? controller.curAnim : null;
+      case 'curFrame': controller.curAnim?.curFrame ?? 0;
+      case 'length': controller.curAnim?.numFrames ?? 0;
+      default: UNHANDLED;
+    }
   }
 
   //
@@ -302,9 +329,7 @@ class PsychFields
     return switch (field)
     {
       case 'getCharacter': () -> icon.characterId;
-      case 'changeIcon': function(char:String) {
-          icon.characterId = char;
-        };
+      case 'changeIcon': function(char:String, ?allowGPU:Bool = true) changeIcon(icon, char);
       case 'char': icon.characterId;
       case 'isPlayer': PlayState.instance?.iconP1 == icon;
       case 'sprTracker': extra(icon, 'sprTracker', null);
@@ -312,12 +337,21 @@ class PsychFields
     }
   }
 
+  /**
+   * `changeIcon` de Psych: en el juego base cambiar `characterId` no carga la imagen.
+   */
+  public static function changeIcon(icon:HealthIcon, char:String):Void
+  {
+    var flipX:Bool = icon.flipX;
+    icon.configure({id: char, scale: icon.size.x, flipX: flipX, isPixel: char.endsWith('-pixel'), offsets: [0, 0], shouldBop: true});
+  }
+
   static function setIconField(icon:HealthIcon, field:String, value:Dynamic):Bool
   {
     switch (field)
     {
       case 'char':
-        icon.characterId = Std.string(value);
+        changeIcon(icon, Std.string(value));
       case 'isPlayer' | 'sprTracker':
         setExtra(icon, field, value);
       default:

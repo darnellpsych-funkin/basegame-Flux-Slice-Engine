@@ -18,6 +18,7 @@ import flixel.util.FlxTimer;
 import flux.input.FluxInput;
 import flux.psych.lua.PsychFields.PsychBar;
 import flux.psych.lua.PsychFields.PsychGroup;
+import flux.psych.lua.PsychGroups.PsychGroupView;
 import funkin.data.event.SongEventRegistry;
 import funkin.data.song.SongData.SongEventData;
 import funkin.data.song.SongRegistry;
@@ -60,7 +61,7 @@ class PsychPlay
   public var luaArray:Array<PsychLua> = [];
 
   /**
-   * Los scripts que no son de Lua (`.luau`...). Reciben lo mismo que el HScript de Psych (`callOnHScript`):
+   * Los scripts que no son de Lua (`.hx`, `.flux`, `.luau`...). Reciben lo mismo que el HScript de Psych (`callOnHScript`):
    * las notas llegan como objeto (`goodNoteHit(note)`) y la cuenta como `onCountdownTick(tick, counter)`.
    */
   public var hscriptArray:Array<flux.scripting.FluxScript> = [];
@@ -83,9 +84,40 @@ class PsychPlay
   var timeBarView:PsychBar = new PsychBar(null, null);
   var dummyText:Null<FlxText> = null;
   var strumLineNotesView:PsychGroup = new PsychGroup();
-  var frontCount:Int = 0;
-  var lastSection:Int = -1;
-  var sectionFocus:Int = 0;
+
+  /**
+   * El orden de los objetos (`add`, `insert`, `setObjectOrder`...).
+   */
+  public var layers(default, null):PsychLayers;
+
+  /**
+   * La cámara (`moveCamera`, `isCameraOnForcedPos`...).
+   */
+  public var focus(default, null):PsychFocus;
+
+  /**
+   * El chart que ven los scripts (`PlayState.SONG`).
+   */
+  public var chart(default, null):PsychChart;
+
+  /**
+   * `boyfriendGroup`, `dadGroup`, `gfGroup`, `uiGroup` y `noteGroup`, cuando un script los usa.
+   */
+  var groups:Map<String, PsychGroupView> = [];
+
+  /**
+   * `BF_X`, `BF_Y`, `DAD_X`...: el lugar de cada personaje en el escenario de Psych.
+   */
+  var places:Map<String, Array<Float>> = [];
+
+  /**
+   * El HUD antes de los scripts, para cuando se reintenta la canción.
+   */
+  var hudState:Null<PsychHudState> = null;
+
+  var curSection:Int = 0;
+  var lastBeat:Int = 0;
+  var cameraRate:Float = 1;
   var savedZoomRate:Float = 0;
   var camZoomingDecayValue:Float = 1;
   var pendingReload:Bool = false;
@@ -97,6 +129,7 @@ class PsychPlay
   {
     this.game = game;
     this.modDirectory = PsychScripts.songMod?.dir ?? '';
+    this.layers = new PsychLayers(this);
   }
 
   //
@@ -142,7 +175,10 @@ class PsychPlay
    */
   public static function onPlayStateUpdatePost(elapsed:Float):Void
   {
-    instance?.callOnScripts('onUpdatePost', [elapsed]);
+    if (instance == null) return;
+    // El juego base vuelve a la velocidad normal en cada cambio de cámara; en Psych `cameraSpeed` queda.
+    if (instance.cameraRate != 1 && FlxG.camera.followLerp > 0) FlxG.camera.followLerp = Constants.DEFAULT_CAMERA_FOLLOW_RATE * instance.cameraRate;
+    instance.callOnScripts('onUpdatePost', [elapsed]);
   }
 
   /**
@@ -155,6 +191,7 @@ class PsychPlay
       var play:PsychPlay = instance;
       play.callOnScripts('onDestroy');
       play.stopScripts();
+      play.clearGroups();
       FluxInput.onGhostTap.remove(play.ghostTap);
       instance = null;
     }
@@ -234,20 +271,74 @@ class PsychPlay
   function start(scripts:Array<String>):Void
   {
     PsychStatics.reset();
-    PsychNotes.recordHomes();
+    if (hudState == null)
+    {
+      PsychNotes.recordHomes();
+      if (modDirectory != '') PsychHudState.fadeInStrums(game);
+      hudState = new PsychHudState(game);
+    }
     healthBarView = new PsychBar(game.healthBar, game.healthBarBG);
     healthColorLeft = PsychMods.healthColor(dad) ?? Constants.COLOR_HEALTH_BAR_RED;
     healthColorRight = PsychMods.healthColor(boyfriend) ?? Constants.COLOR_HEALTH_BAR_GREEN;
     buildStrumLineNotes();
     FluxInput.onGhostTap.add(ghostTap);
-    lastSection = -1;
     savedZoomRate = game.cameraZoomRate;
+    setupStage();
 
     for (script in scripts)
       startScript(script);
 
     for (event in psychEvents())
       callOnScripts('onEventPushed', [event.name, event.value1, event.value2, event.time]);
+  }
+
+  /**
+   * Lo del escenario y del chart que usan los scripts.
+   */
+  function setupStage():Void
+  {
+    chart = PsychChart.load(game, stageName());
+    focus = new PsychFocus(this);
+    curSection = 0;
+    lastBeat = 0;
+    var first:Dynamic = chart.sectionAt(0);
+    if (first != null) focus.target = PsychChart.focusOf(first);
+
+    var stage:Null<Stage> = game.currentStage;
+    for (role in PsychFocus.ROLES)
+      places.set(role, stagePlace(role));
+    cameraRate = 1;
+    if (stage == null || !PsychMods.stages.exists(stage.id)) return;
+
+    var json:Dynamic = PsychModFileSystem.current?.stageJson(stage.id);
+    if (json == null) return;
+    if (json.camera_speed != null) cameraSpeed = PsychMods.float(json.camera_speed, 1);
+    // Como en Psych, los objetos del JSON del escenario son variables de los scripts (`getProperty('cielo.alpha')`).
+    if (!Std.isOfType(json.objects, Array)) return;
+    for (object in (json.objects : Array<Dynamic>))
+    {
+      var name:String = PsychMods.string(object?.name, '');
+      if (name == '' || PsychMods.RESERVED_STAGE_NAMES.contains(name)) continue;
+      var prop = stage.getNamedProp(name);
+      if (prop != null) variables.set(name, prop);
+    }
+  }
+
+  /**
+   * El lugar de un personaje en el escenario, como en el JSON de Psych (sin el `position` del personaje).
+   */
+  function stagePlace(role:String):Array<Float>
+  {
+    var stage:Null<Stage> = game.currentStage;
+    var characters = stage?._data?.characters;
+    if (characters == null) return [0.0, 0.0];
+    var data = switch (role)
+    {
+      case 'dad': characters.dad;
+      case 'gf': characters.gf;
+      default: characters.bf;
+    };
+    return PsychMods.stageBase(stage.id, role, data?.position ?? [0.0, 0.0]).copy();
   }
 
   function buildStrumLineNotes():Void
@@ -307,12 +398,12 @@ class PsychPlay
   }
 
   /**
-   * Carga un script por su extensión: `.lua` y `.luauc` son el Lua de Psych; los demás (`.luau`...) reciben
-   * lo del HScript de Psych.
+   * Carga un script por su extensión: `.lua` y `.luauc` son el Lua de Psych; los demás (`.hx`, `.flux`,
+   * `.luau`...) reciben lo del HScript de Psych.
    */
   public function startScript(path:String):Void
   {
-    #if LUAU_ALLOWED
+    #if FLUX_SCRIPTS_ALLOWED
     if (flux.psych.scripts.PsychScriptLoader.isHScriptSide(path))
     {
       initHScript(path);
@@ -327,7 +418,7 @@ class PsychPlay
    */
   public function initHScript(path:String):Bool
   {
-    #if LUAU_ALLOWED
+    #if FLUX_SCRIPTS_ALLOWED
     var script:Null<flux.scripting.FluxScript> = flux.psych.scripts.PsychScriptLoader.create(path);
     if (script == null) return false;
     hscriptArray.push(script);
@@ -354,7 +445,7 @@ class PsychPlay
         // Las cámaras que agregó un script se sacan (Psych las pierde al reiniciar el estado).
         if (FlxG.cameras.list.contains(value)) FlxG.cameras.remove(value, true);
       }
-      else if (Std.isOfType(value, FlxBasic))
+      else if (Std.isOfType(value, FlxBasic) && !isFromGame(value))
       {
         removeObject(value);
         (value : FlxBasic).destroy();
@@ -362,11 +453,174 @@ class PsychPlay
     }
     clearVariables();
     PsychFields.reset();
+    restoreStage();
     startedCountdown = false;
     endingSong = false;
-    frontCount = 0;
     var scripts:Array<String> = findScripts();
     start(scripts);
+  }
+
+  /**
+   * Si un objeto es del juego (del escenario, un personaje...) y no de un script.
+   */
+  public function isFromGame(obj:Dynamic):Bool
+  {
+    if (Std.isOfType(obj, PsychGroupView)) return true;
+    var stage:Null<Stage> = game.currentStage;
+    if (stage == null) return false;
+    @:privateAccess
+    {
+      for (prop in stage.namedProps)
+        if (prop == obj) return true;
+      for (character in stage.characters)
+        if (character == obj) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Al reintentar: los personajes y el fondo vuelven como estaban (Psych crea todo de nuevo).
+   */
+  function restoreStage():Void
+  {
+    clearGroups();
+    hudState?.restore();
+    var stage:Null<Stage> = game.currentStage;
+    if (stage == null) return;
+    layers.restore(isFromGame);
+
+    var characters = stage._data?.characters;
+    if (characters != null)
+    {
+      for (role in PsychFocus.ROLES)
+      {
+        var character:Null<BaseCharacter> = characterFor(role);
+        var data = role == 'dad' ? characters.dad : (role == 'gf' ? characters.gf : characters.bf);
+        if (character == null || data == null) continue;
+        if (!stage.members.contains(character))
+        {
+          if (game.members.contains(character)) game.remove(character, true);
+          stage.add(character);
+        }
+        character.zIndex = data.zIndex;
+        character.alpha = data.alpha;
+        character.angle = data.angle;
+        character.scrollFactor.set(data.scroll[0], data.scroll[1]);
+        character.color = FlxColor.WHITE;
+        character.visible = true;
+      }
+    }
+    if (PsychMods.stages.exists(stage.id))
+    {
+      for (data in stage._data.props)
+      {
+        var prop = stage.getNamedProp(data.name);
+        // (Un script puede haber borrado el objeto con `destroy()`.)
+        if (prop == null || prop.scrollFactor == null) continue;
+        prop.alpha = data.alpha;
+        prop.angle = data.angle;
+        prop.flipX = data.flipX;
+        prop.flipY = data.flipY;
+        prop.scrollFactor.set(data.scroll[0], data.scroll[1]);
+        if (!data.assetPath.startsWith('#')) prop.color = FlxColor.fromString(data.color);
+        prop.visible = true;
+      }
+    }
+    stage.refresh();
+  }
+
+  //
+  // Grupos de Psych
+  //
+
+  static final CHARACTER_GROUPS:Map<String, String> = ['boyfriendGroup' => 'bf', 'dadGroup' => 'dad', 'gfGroup' => 'gf'];
+
+  /**
+   * El papel (`bf`, `dad` o `gf`) de un personaje por el nombre que usa Psych.
+   */
+  static function roleFor(type:Null<String>):String
+  {
+    return switch ((type ?? '').toLowerCase().trim())
+    {
+      case 'dad' | 'opponent': 'dad';
+      case 'gf' | 'girlfriend': 'gf';
+      default: 'bf';
+    };
+  }
+
+  /**
+   * Un grupo de Psych (`boyfriendGroup`, `uiGroup`...). Se arma la primera vez que un script lo usa.
+   */
+  public function groupView(name:String):PsychGroupView
+  {
+    var view:Null<PsychGroupView> = groups.get(name);
+    if (view != null) return view;
+
+    var role:Null<String> = CHARACTER_GROUPS.get(name);
+    if (role != null)
+    {
+      var place:Array<Float> = stagePlace(role);
+      view = new PsychGroupView(name, place[0], place[1]);
+      var character:Null<BaseCharacter> = characterFor(role);
+      if (character != null) view.scrollFactor.set(character.scrollFactor.x, character.scrollFactor.y);
+      else if (role == 'gf') view.scrollFactor.set(0.95, 0.95);
+      view.adopt(character);
+    }
+    else
+    {
+      view = new PsychGroupView(name);
+      view.cameras = [camHUD];
+      if (name == 'noteGroup')
+      {
+        view.adopt(game.opponentStrumline);
+        view.adopt(game.playerStrumline);
+      }
+      else
+      {
+        view.adopt(game.healthBarBG);
+        view.adopt(game.healthBar);
+        view.adopt(game.iconP1);
+        view.adopt(game.iconP2);
+        @:privateAccess view.adopt(game.scoreText);
+      }
+    }
+    groups.set(name, view);
+    return view;
+  }
+
+  /**
+   * El grupo de Psych (que ya usó un script) donde está un objeto suelto del juego, o `null`.
+   */
+  public function groupOf(sprite:FlxSprite):Null<PsychGroupView>
+  {
+    for (view in groups)
+    {
+      if (!view.detached && view.members.contains(sprite)) return view;
+    }
+    return null;
+  }
+
+  public function isCharacterGroup(view:PsychGroupView):Bool
+  {
+    return CHARACTER_GROUPS.exists(view.psychName);
+  }
+
+  function clearGroups():Void
+  {
+    for (view in groups)
+    {
+      if (view.detached) layers.take(view);
+      view.destroy();
+    }
+    groups = [];
+  }
+
+  /**
+   * Si está abierto el game over (los scripts agregan sus objetos ahí).
+   */
+  public function gameOverOpen():Bool
+  {
+    return inGameOver && GameOverSubState.instance != null;
   }
 
   //
@@ -405,7 +659,7 @@ class PsychPlay
     globals.set('seenCutscene', false);
     globals.set('hasVocals', true);
 
-    globals.set('curSection', Std.int(Math.max(0, conductor.currentMeasure)));
+    globals.set('curSection', curSection);
     globals.set('curBeat', conductor.currentBeat);
     globals.set('curStep', conductor.currentStep);
     globals.set('curDecBeat', conductor.currentBeatTime);
@@ -424,9 +678,10 @@ class PsychPlay
     globals.set('totalNotesHit', totalNotesHit());
 
     globals.set('inGameOver', inGameOver);
-    globals.set('mustHitSection', sectionFocus == 0);
-    globals.set('altAnim', false);
-    globals.set('gfSection', sectionFocus == 2);
+    var section:Dynamic = this.chart?.sectionAt(curSection);
+    globals.set('mustHitSection', section?.mustHitSection == true);
+    globals.set('altAnim', section?.altAnim == true);
+    globals.set('gfSection', section?.gfSection == true);
 
     globals.set('healthGainMult', 1.0);
     globals.set('healthLossMult', 1.0);
@@ -449,12 +704,13 @@ class PsychPlay
     var bf:Null<BaseCharacter> = stage?.getBoyfriend();
     var dad:Null<BaseCharacter> = stage?.getDad();
     var gf:Null<BaseCharacter> = stage?.getGirlfriend();
-    globals.set('defaultBoyfriendX', bf?.x ?? 0.0);
-    globals.set('defaultBoyfriendY', bf?.y ?? 0.0);
-    globals.set('defaultOpponentX', dad?.x ?? 0.0);
-    globals.set('defaultOpponentY', dad?.y ?? 0.0);
-    globals.set('defaultGirlfriendX', gf?.x ?? 0.0);
-    globals.set('defaultGirlfriendY', gf?.y ?? 0.0);
+    // Como en Psych: el lugar del escenario, sin el `position` del personaje.
+    for (role => name in ['bf' => 'Boyfriend', 'dad' => 'Opponent', 'gf' => 'Girlfriend'])
+    {
+      var place:Array<Float> = places.get(role) ?? [0.0, 0.0];
+      globals.set('default${name}X', place[0]);
+      globals.set('default${name}Y', place[1]);
+    }
 
     globals.set('boyfriendName', bf?.characterId ?? chart?.characters?.player ?? '');
     globals.set('dadName', dad?.characterId ?? chart?.characters?.opponent ?? '');
@@ -485,6 +741,8 @@ class PsychPlay
 
   function stageName():String
   {
+    // Lo que puso un script (`PlayState.curStage = ...`).
+    if (variables.exists('curStage')) return Std.string(variables.get('curStage'));
     var stage:Null<Stage> = game.currentStage;
     if (stage == null) return '';
     for (psychName => vsliceName in PsychMods.BUILTIN_STAGES)
@@ -499,6 +757,15 @@ class PsychPlay
     var list:Array<String> = game.currentSong?.listDifficulties(game.currentVariation) ?? [];
     var index:Int = list.indexOf(game.currentDifficulty);
     return index < 0 ? 0 : index;
+  }
+
+  /**
+   * Las dificultades de la canción (`Difficulty.list` de Psych).
+   */
+  public function difficultyNames():Array<String>
+  {
+    var list:Array<String> = game.currentSong?.listDifficulties(game.currentVariation) ?? [];
+    return [for (id in list) id.charAt(0).toUpperCase() + id.substr(1)];
   }
 
   function difficultyName():String
@@ -719,30 +986,49 @@ class PsychPlay
     callOnScripts('onGhostTap', [(direction : Int)]);
   }
 
+  /**
+   * Como en Psych: primero `onBeatHit`, después `onStepHit` y al final `onSectionHit`, y nada de eso durante la
+   * cuenta regresiva.
+   */
   public function stepHit():Void
   {
     var conductor = Conductor.instance;
+    if (conductor.currentStep <= 0) return;
+    beatHit();
     setOnScripts('curStep', conductor.currentStep);
     callOnScripts('onStepHit');
 
-    var section:Int = conductor.currentMeasure;
-    if (section != lastSection && section >= 0)
-    {
-      lastSection = section;
-      setOnScripts('curSection', section);
-      setOnScripts('curBpm', conductor.bpm);
-      setOnScripts('crochet', conductor.beatLengthMs);
-      setOnScripts('stepCrochet', conductor.stepLengthMs);
-      setOnScripts('mustHitSection', sectionFocus == 0);
-      setOnScripts('gfSection', sectionFocus == 2);
-      callOnScripts('onSectionHit');
-    }
+    var section:Int = chart.currentIndex();
+    if (section != curSection) sectionHit(section);
   }
 
   public function beatHit():Void
   {
-    setOnScripts('curBeat', Conductor.instance.currentBeat);
+    var beat:Int = Conductor.instance.currentBeat;
+    if (beat == lastBeat || beat < 0) return;
+    lastBeat = beat;
+    setOnScripts('curBeat', beat);
     callOnScripts('onBeatHit');
+  }
+
+  function sectionHit(index:Int):Void
+  {
+    curSection = index;
+    var conductor = Conductor.instance;
+    var section:Dynamic = chart.sectionAt(index);
+    if (section != null)
+    {
+      focus.target = PsychChart.focusOf(section);
+      if (!endingSong) focus.sectionStarted(index);
+      setOnScripts('curBpm', conductor.bpm);
+      setOnScripts('crochet', conductor.beatLengthMs);
+      setOnScripts('stepCrochet', conductor.stepLengthMs);
+      setOnScripts('mustHitSection', section.mustHitSection == true);
+      setOnScripts('altAnim', section.altAnim == true);
+      setOnScripts('gfSection', section.gfSection == true);
+    }
+    setOnScripts('curSection', index);
+    callOnScripts('onSectionHit');
   }
 
   public function songStart():Void
@@ -821,12 +1107,21 @@ class PsychPlay
     var data:SongEventData = event.eventData;
     if (data.eventKind == 'FocusCamera')
     {
-      var target:Int = Std.int(PsychMods.float(data.getDynamic('char'), 0));
-      if (target >= 0)
+      var target:Int = PsychChart.focusTarget(data);
+      if (!focus.chartFocus(target))
       {
-        sectionFocus = target;
-        callOnScripts('onMoveCamera', [target == 1 ? 'dad' : (target == 2 ? 'gf' : 'boyfriend')]);
+        // Un script dejó la cámara fija (`isCameraOnForcedPos`).
+        event.cancel();
+        return;
       }
+      if (target < 0) return;
+      if (!chart.fromPsych)
+      {
+        // En las canciones del juego base la cámara puede cambiar en cualquier momento.
+        setOnScripts('mustHitSection', target == 0);
+        setOnScripts('gfSection', target == 2);
+      }
+      callOnScripts('onMoveCamera', [PsychFocus.nameOf(target)]);
     }
   }
 
@@ -867,8 +1162,25 @@ class PsychPlay
   /**
    * "Change Character" cambió un personaje: se cargan sus scripts, como en Psych.
    */
-  public function characterChanged(type:String, newId:String):Void
+  public function characterChanged(type:String, newId:String, ?previous:BaseCharacter):Void
   {
+    var role:String = roleFor(type);
+    focus.characterPlaced(role);
+    for (groupName => groupRole in CHARACTER_GROUPS)
+    {
+      var view:Null<PsychGroupView> = groupRole == role ? groups.get(groupName) : null;
+      var character:Null<BaseCharacter> = characterFor(role);
+      if (view == null || character == null) continue;
+      // El personaje nuevo va en el grupo, donde el script lo haya puesto.
+      if (view.detached) layers.take(character);
+      view.release(previous);
+      view.adopt(character);
+      var place:Array<Float> = stagePlace(role);
+      character.x += view.x - place[0];
+      character.y += view.y - place[1];
+      character.scrollFactor.set(view.scrollFactor.x, view.scrollFactor.y);
+      if (!view.visible) character.visible = false;
+    }
     var name:String = switch (type)
     {
       case 'dad': 'dadName';
@@ -876,11 +1188,7 @@ class PsychPlay
       default: 'boyfriendName';
     };
     setOnScripts(name, newId);
-    for (ext in PsychScripts.extensions())
-    {
-      var path:Null<String> = PsychScripts.findModFile('characters/$newId$ext');
-      if (path != null && !isRunning(path)) startScript(path);
-    }
+    startCharacterScripts(newId);
   }
 
   /**
@@ -1065,12 +1373,12 @@ class PsychPlay
   public var cameraSpeed(get, set):Float;
 
   function get_cameraSpeed():Float
-    return FlxG.camera.followLerp / Constants.DEFAULT_CAMERA_FOLLOW_RATE;
+    return cameraRate;
 
   function set_cameraSpeed(value:Float):Float
   {
     FlxG.camera.followLerp = Constants.DEFAULT_CAMERA_FOLLOW_RATE * value;
-    return value;
+    return cameraRate = value;
   }
 
   public var songSpeed(get, set):Float;
@@ -1132,10 +1440,10 @@ class PsychPlay
    */
   public function characterFor(type:Null<String>):Null<BaseCharacter>
   {
-    return switch ((type ?? '').toLowerCase().trim())
+    return switch (roleFor(type))
     {
-      case 'dad' | 'opponent': dad;
-      case 'gf' | 'girlfriend': gf;
+      case 'dad': dad;
+      case 'gf': gf;
       default: boyfriend;
     };
   }
@@ -1169,15 +1477,62 @@ class PsychPlay
   }
 
   /**
+   * Los nombres de `getMember`: lo que los scripts usan sin `game.` (`boyfriend.x`, `health`).
+   */
+  static final MEMBERS:Array<String> = [
+    'boyfriend', 'bf', 'boyfriendGroup', 'dad', 'dadGroup', 'gf', 'girlfriend', 'gfGroup', 'camGame', 'camHUD', 'camOther', 'camFollow',
+    'camFollowPos', 'iconP1', 'iconP2', 'healthBar', 'healthBarBG', 'timeBar', 'timeBarBG', 'timeTxt', 'botplayTxt', 'scoreTxt',
+    'strumLineNotes', 'playerStrums', 'opponentStrums', 'notes', 'unspawnNotes', 'eventNotes', 'grpNoteSplashes', 'health', 'songScore',
+    'songMisses', 'songHits', 'combo', 'ratingName', 'ratingPercent', 'ratingFC', 'totalPlayed', 'totalNotesHit', 'defaultCamZoom',
+    'camZooming', 'camZoomingMult', 'camZoomingDecay', 'cameraSpeed', 'songSpeed', 'songSpeedType', 'playbackRate', 'cpuControlled',
+    'practiceMode', 'instakillOnMiss', 'guitarHeroSustains', 'isCameraOnForcedPos', 'transitioning', 'paused', 'seenCutscene', 'chartingMode',
+    'curBeat', 'curStep', 'curSection', 'curDecBeat', 'curDecStep', 'songLength', 'startedCountdown', 'startingSong', 'endingSong',
+    'inCutscene', 'isDead', 'canPause', 'isStoryMode', 'storyDifficulty', 'storyWeek', 'storyPlaylist', 'campaignScore', 'campaignMisses',
+    'deathCounter', 'changedDifficulty', 'daPixelZoom', 'isPixelStage', 'stageUI', 'curStage', 'SONG', 'BF_X', 'BF_Y', 'DAD_X', 'DAD_Y', 'GF_X',
+    'GF_Y', 'boyfriendCameraOffset', 'opponentCameraOffset', 'girlfriendCameraOffset', 'vocals', 'inst', 'members', 'luaArray', 'hscriptArray',
+    'variables', 'modchartSprites', 'modchartTexts', 'modchartTweens', 'modchartTimers', 'modchartSounds', 'controls', 'healthGain',
+    'healthLoss', 'spawnTime', 'noteKillOffset', 'introSoundsSuffix', 'showCombo', 'showComboNum', 'showRating', 'add', 'insert', 'addBehindGF',
+    'addBehindDad', 'addBehindBF', 'remove', 'startCountdown', 'endSong', 'KillNotes', 'RecalculateRating', 'updateScoreText', 'moveCamera',
+    'moveCameraSection', 'moveCameraToGirlfriend', 'triggerEvent', 'addCharacterToList', 'callOnLuas', 'callOnScripts', 'callOnHScript',
+    'setOnLuas', 'setOnScripts', 'setOnHScript', 'getLuaObject', 'addTextToDebug', 'openSubState', 'closeSubState', 'uiGroup', 'noteGroup',
+    'comboGroup', 'boyfriendMap', 'dadMap', 'gfMap', 'startCharacterPos', 'startCharacterScripts', 'initHScript', 'initLuaScript', 'songName',
+    'startVideo', 'startAndEnd', 'reloadHealthBarColors', 'sectionHit', 'generatedMusic', 'instance'
+  ];
+
+  var allNames:Null<Array<String>> = null;
+
+  /**
+   * Los campos que un script puede usar sin `game.`: los de Psych y los del `PlayState` del juego base.
+   */
+  public function memberNames():Array<String>
+  {
+    if (allNames == null)
+    {
+      realField('');
+      allNames = MEMBERS.copy();
+      for (field in realFields.keys())
+      {
+        if (!allNames.contains(field)) allNames.push(field);
+      }
+    }
+    return allNames;
+  }
+
+  /**
    * Lo que devuelve `getProperty` con un nombre de Psych.
    */
   public function getMember(name:String):Dynamic
   {
     return switch (name)
     {
-      case 'boyfriend' | 'bf' | 'boyfriendGroup': boyfriend;
-      case 'dad' | 'dadGroup': dad;
-      case 'gf' | 'girlfriend' | 'gfGroup': gf;
+      case 'boyfriend' | 'bf': boyfriend;
+      case 'dad': dad;
+      case 'gf' | 'girlfriend': gf;
+      case 'boyfriendGroup' | 'dadGroup' | 'gfGroup' | 'uiGroup' | 'noteGroup': groupView(name);
+      case 'comboGroup': game.comboPopUps;
+      case 'boyfriendMap': characterMap('bf');
+      case 'dadMap': characterMap('dad');
+      case 'gfMap': characterMap('gf');
       case 'camGame': camGame;
       case 'camHUD': camHUD;
       case 'camOther': camOther;
@@ -1194,7 +1549,7 @@ class PsychPlay
       case 'opponentStrums': game.opponentStrumline?.strumlineNotes;
       case 'notes': PsychNotes.notes();
       case 'unspawnNotes': PsychNotes.unspawnNotes();
-      case 'eventNotes': [];
+      case 'eventNotes': pendingEvents();
       case 'grpNoteSplashes': @:privateAccess game.playerStrumline?.noteSplashes;
       case 'health': health;
       case 'songScore': songScore;
@@ -1216,11 +1571,15 @@ class PsychPlay
       case 'playbackRate': game.playbackRate;
       case 'cpuControlled': game.isBotPlayMode;
       case 'practiceMode': game.isPracticeMode;
-      case 'instakillOnMiss' | 'guitarHeroSustains' | 'isCameraOnForcedPos' | 'transitioning' | 'paused' | 'seenCutscene' | 'chartingMode':
-        name == 'paused' ? (game.subState != null) : (name == 'chartingMode' ? game.isChartingMode : false);
+      case 'paused': game.subState != null;
+      case 'chartingMode': game.isChartingMode;
+      case 'isCameraOnForcedPos': focus.forced;
+      case 'instakillOnMiss' | 'guitarHeroSustains' | 'transitioning' | 'seenCutscene':
+        // Lo que guardó el script (setMember).
+        variables.exists(name) ? variables.get(name) : false;
       case 'curBeat': Conductor.instance.currentBeat;
       case 'curStep': Conductor.instance.currentStep;
-      case 'curSection': Std.int(Math.max(0, Conductor.instance.currentMeasure));
+      case 'curSection': curSection;
       case 'curDecBeat': Conductor.instance.currentBeatTime;
       case 'curDecStep': Conductor.instance.currentStepTime;
       case 'songLength': FlxG.sound.music?.length ?? 0.0;
@@ -1239,20 +1598,24 @@ class PsychPlay
       case 'deathCounter': game.deathCounter;
       case 'changedDifficulty': false;
       case 'daPixelZoom': 6.0;
-      case 'isPixelStage': game.currentChart?.noteStyle == 'pixel';
-      case 'stageUI': game.currentChart?.noteStyle == 'pixel' ? 'pixel' : 'normal';
+      case 'isPixelStage': stageUI() == 'pixel';
+      case 'stageUI': stageUI();
       case 'curStage': stageName();
-      case 'SONG': songView();
-      case 'BF_X': boyfriend?.x ?? 0.0;
-      case 'BF_Y': boyfriend?.y ?? 0.0;
-      case 'DAD_X': dad?.x ?? 0.0;
-      case 'DAD_Y': dad?.y ?? 0.0;
-      case 'GF_X': gf?.x ?? 0.0;
-      case 'GF_Y': gf?.y ?? 0.0;
-      case 'boyfriendCameraOffset' | 'opponentCameraOffset' | 'girlfriendCameraOffset': [0.0, 0.0];
+      case 'SONG': chart.song;
+      case 'songName': game.currentSong?.id ?? '';
+      case 'generatedMusic': true;
+      case 'BF_X': places.get('bf')[0];
+      case 'BF_Y': places.get('bf')[1];
+      case 'DAD_X': places.get('dad')[0];
+      case 'DAD_Y': places.get('dad')[1];
+      case 'GF_X': places.get('gf')[0];
+      case 'GF_Y': places.get('gf')[1];
+      case 'boyfriendCameraOffset': focus.offsetOf('bf');
+      case 'opponentCameraOffset': focus.offsetOf('dad');
+      case 'girlfriendCameraOffset': focus.offsetOf('gf');
       case 'vocals': game.vocals;
       case 'inst': FlxG.sound.music;
-      case 'members': game.members;
+      case 'members': layers.members();
       case 'luaArray': luaArray;
       case 'hscriptArray': hscriptArray;
       case 'variables' | 'modchartSprites' | 'modchartTexts' | 'modchartTweens' | 'modchartTimers' | 'modchartSounds': variables;
@@ -1266,9 +1629,9 @@ class PsychPlay
       // Métodos de Psych
       case 'add': add;
       case 'insert': insert;
-      case 'addBehindGF': function(obj:FlxBasic) addBehind(obj, gf);
-      case 'addBehindDad': function(obj:FlxBasic) addBehind(obj, dad);
-      case 'addBehindBF': function(obj:FlxBasic) addBehind(obj, boyfriend);
+      case 'addBehindGF': function(obj:FlxBasic) layers.addBehind(obj, gf);
+      case 'addBehindDad': function(obj:FlxBasic) layers.addBehind(obj, dad);
+      case 'addBehindBF': function(obj:FlxBasic) layers.addBehind(obj, boyfriend);
       case 'remove': function(obj:FlxBasic, ?splice:Bool = false) removeObject(obj);
       case 'startCountdown': startCountdown;
       case 'endSong': endSong;
@@ -1276,8 +1639,16 @@ class PsychPlay
       case 'RecalculateRating': RecalculateRating;
       case 'updateScoreText': updateScoreText;
       case 'moveCamera': moveCamera;
-      case 'moveCameraSection': function(?sec:Null<Int>) moveCamera(sectionFocus == 1);
+      case 'moveCameraSection': function(?sec:Null<Int>) focus.moveToSection(sec ?? curSection);
       case 'moveCameraToGirlfriend': moveCameraToGirlfriend;
+      case 'startCharacterPos': startCharacterPos;
+      case 'startCharacterScripts': startCharacterScripts;
+      case 'initHScript': initHScript;
+      case 'initLuaScript': startScript;
+      case 'startVideo': startVideo;
+      case 'startAndEnd': continueAfterCutscene;
+      case 'reloadHealthBarColors': function() PsychMods.applyHealthBarColors(game);
+      case 'sectionHit': function() {};
       case 'triggerEvent': function(name:String, value1:String, value2:String, ?strumTime:Float) triggerEvent(name, value1, value2);
       case 'addCharacterToList': addCharacterToList;
       case 'callOnLuas': callOnLuas;
@@ -1344,9 +1715,26 @@ class PsychPlay
         startedCountdown = value == true;
       case 'endingSong':
         endingSong = value == true;
-      case 'isCameraOnForcedPos' | 'transitioning' | 'paused' | 'canPause' | 'instakillOnMiss' | 'guitarHeroSustains' | 'seenCutscene' | 'showCombo'
-        | 'showComboNum' | 'showRating' | 'introSoundsSuffix' | 'spawnTime' | 'noteKillOffset' | 'healthGain' | 'healthLoss' | 'songSpeedType'
-        | 'camFollow' | 'camFollowPos' | 'boyfriendCameraOffset' | 'opponentCameraOffset' | 'girlfriendCameraOffset' | 'isPixelStage' | 'stageUI':
+      case 'isCameraOnForcedPos':
+        focus.forced = value == true;
+      case 'BF_X' | 'BF_Y' | 'DAD_X' | 'DAD_Y' | 'GF_X' | 'GF_Y':
+        // Como en Psych: solo cambia el número; el personaje se mueve con su grupo.
+        var place:Array<Float> = places.get(name.split('_')[0].toLowerCase());
+        var axis:Int = name.endsWith('_X') ? 0 : 1;
+        place[axis] = PsychMods.float(value, place[axis]);
+      case 'boyfriendCameraOffset':
+        focus.setOffset('bf', value);
+      case 'opponentCameraOffset':
+        focus.setOffset('dad', value);
+      case 'girlfriendCameraOffset':
+        focus.setOffset('gf', value);
+      case 'boyfriend' | 'dad' | 'gf':
+        setCharacter(name == 'boyfriend' ? 'bf' : name, value);
+      case 'boyfriendGroup' | 'dadGroup' | 'gfGroup' | 'uiGroup' | 'noteGroup' | 'comboGroup' | 'members' | 'SONG' | 'songName' | 'curSection':
+        // En Psych no se cambian desde un script.
+      case 'transitioning' | 'paused' | 'canPause' | 'instakillOnMiss' | 'guitarHeroSustains' | 'seenCutscene' | 'showCombo' | 'showComboNum'
+        | 'showRating' | 'introSoundsSuffix' | 'spawnTime' | 'noteKillOffset' | 'healthGain' | 'healthLoss' | 'songSpeedType' | 'camFollow'
+        | 'camFollowPos' | 'isPixelStage' | 'stageUI' | 'curStage':
         // Lo que el juego base no tiene: se guarda para que el script lo lea.
         variables.set(name, value);
       default:
@@ -1358,24 +1746,100 @@ class PsychPlay
     return true;
   }
 
-  function songView():Dynamic
+  function stageUI():String
   {
-    var chart = game.currentChart;
-    return {
-      song: game.currentSong?.songName ?? '',
-      bpm: chart?.getStartingBPM() ?? Conductor.instance.bpm,
-      speed: chart?.scrollSpeed ?? 1.0,
-      needsVoices: true,
-      player1: chart?.characters?.player ?? '',
-      player2: chart?.characters?.opponent ?? '',
-      gfVersion: chart?.characters?.girlfriend ?? '',
-      stage: stageName(),
-      arrowSkin: '',
-      splashSkin: '',
-      format: 'psych_v1',
-      notes: [],
-      events: []
+    // Lo que puso un script (`PlayState.stageUI = ...`).
+    if (variables.exists('stageUI')) return Std.string(variables.get('stageUI'));
+    return game.currentChart?.noteStyle == 'pixel' ? 'pixel' : 'normal';
+  }
+
+  /**
+   * Los eventos que faltan (`eventNotes` de Psych).
+   */
+  function pendingEvents():Array<Dynamic>
+  {
+    var now:Float = Conductor.instance.songPosition;
+    var result:Array<Dynamic> = [];
+    for (event in psychEvents())
+    {
+      if (event.time > now) result.push({
+        strumTime: event.time,
+        event: event.name,
+        value1: event.value1,
+        value2: event.value2
+      });
+    }
+    return result;
+  }
+
+  /**
+   * `boyfriendMap`, `dadMap` y `gfMap` de Psych: los personajes cargados para "Change Character".
+   */
+  function characterMap(role:String):Map<String, BaseCharacter>
+  {
+    var result:Map<String, BaseCharacter> = PsychEventSongEvent.loadedCharacters(role);
+    var character:Null<BaseCharacter> = characterFor(role);
+    if (character != null) result.set(character.characterId, character);
+    return result;
+  }
+
+  /**
+   * `game.gf = personaje` (y `game.boyfriend`, `game.dad`): el juego usa ese personaje, donde esté.
+   */
+  function setCharacter(role:String, value:Dynamic):Void
+  {
+    var stage:Null<Stage> = game.currentStage;
+    if (stage == null || !Std.isOfType(value, BaseCharacter)) return;
+    var character:BaseCharacter = cast value;
+    if (characterFor(role) == character) return;
+    @:privateAccess stage.characters.set(role, character);
+    character.name = role;
+    character.characterType = switch (role)
+    {
+      case 'dad': DAD;
+      case 'gf': GF;
+      default: BF;
     };
+    // La cámara, como la pone el escenario.
+    character.originalPosition.set(character.x, character.y);
+    character.resetCameraFocusPoint();
+    var data = stage._data?.characters;
+    var cameraOffsets:Null<Array<Float>> = role == 'dad' ? data?.dad?.cameraOffsets : (role == 'gf' ? data?.gf?.cameraOffsets : data?.bf?.cameraOffsets);
+    if (cameraOffsets != null)
+    {
+      character.cameraFocusPoint.x += cameraOffsets[0];
+      character.cameraFocusPoint.y += cameraOffsets[1];
+    }
+    focus.characterPlaced(role);
+  }
+
+  /**
+   * `startCharacterPos` de Psych: suma el `position` del personaje.
+   */
+  public function startCharacterPos(character:BaseCharacter, ?gfCheck:Bool = false):Void
+  {
+    if (character == null) return;
+    if (gfCheck && character.characterId.startsWith('gf'))
+    {
+      var place:Array<Float> = places.get('gf');
+      character.setPosition(place[0], place[1]);
+      character.scrollFactor.set(0.95, 0.95);
+    }
+    var position:Array<Float> = PsychMods.floats(PsychFields.get(character, 'positionArray'), [0, 0]);
+    character.x += position[0];
+    character.y += position[1];
+  }
+
+  /**
+   * Los scripts de un personaje (`characters/<personaje>.lua`).
+   */
+  public function startCharacterScripts(id:String):Void
+  {
+    for (ext in PsychScripts.extensions())
+    {
+      var path:Null<String> = PsychScripts.findModFile('characters/$id$ext');
+      if (path != null && !isRunning(path)) startScript(path);
+    }
   }
 
   public function gameplaySettings():Map<String, Dynamic>
@@ -1408,118 +1872,20 @@ class PsychPlay
    */
   public function add(obj:FlxBasic):FlxBasic
   {
-    if (obj == null) return obj;
-    if (inGameOver && GameOverSubState.instance != null)
-    {
-      GameOverSubState.instance.add(obj);
-      return obj;
-    }
-    obj.zIndex = 2000 + frontCount++;
-    game.add(obj);
-    return obj;
+    return layers.add(obj);
   }
 
   public function insert(position:Int, obj:FlxBasic):FlxBasic
   {
-    if (obj == null) return obj;
-    game.insert(position, obj);
-    return obj;
+    return layers.insert(position, obj);
   }
 
   /**
-   * Agrega detrás de los personajes (`addLuaSprite(tag, false)`): en el escenario, entre el fondo y el
-   * personaje que está más atrás.
+   * Agrega detrás de los personajes (`addLuaSprite(tag, false)`).
    */
   public function addBehindCharacters(obj:FlxBasic):Void
   {
-    if (obj == null) return;
-    if (inGameOver && GameOverSubState.instance != null)
-    {
-      GameOverSubState.instance.insert(0, obj);
-      return;
-    }
-    var stage:Null<Stage> = game.currentStage;
-    if (stage == null || !Std.isOfType(obj, FlxSprite))
-    {
-      game.insert(0, obj);
-      return;
-    }
-    var sprite:FlxSprite = cast obj;
-    @:privateAccess var cameras = sprite._cameras;
-    sprite.zIndex = nextBehindZIndex(stage);
-    stage.add(sprite);
-    @:privateAccess sprite._cameras = cameras;
-    stage.refresh();
-  }
-
-  /**
-   * Agrega detrás de un personaje (`addBehindGF`, `addBehindDad` y `addBehindBF` de Psych).
-   */
-  public function addBehind(obj:FlxBasic, character:Null<BaseCharacter>):Void
-  {
-    if (obj == null) return;
-    var stage:Null<Stage> = game.currentStage;
-    if (stage == null || character == null || !Std.isOfType(obj, FlxSprite) || !stage.members.contains(character) || inGameOver)
-    {
-      addBehindCharacters(obj);
-      return;
-    }
-    var sprite:FlxSprite = cast obj;
-    @:privateAccess var cameras = sprite._cameras;
-    // El personaje y lo que está adelante se corren uno para hacer lugar.
-    var target:Int = character.zIndex;
-    for (member in stage.members)
-    {
-      if (member != null && member != sprite && member.zIndex >= target) member.zIndex += 1;
-    }
-    sprite.zIndex = target;
-    stage.add(sprite);
-    @:privateAccess sprite._cameras = cameras;
-    stage.refresh();
-  }
-
-  function nextBehindZIndex(stage:Stage):Int
-  {
-    var characters:Array<FlxBasic> = [];
-    for (character in [stage.getGirlfriend(), stage.getDad(), stage.getBoyfriend()])
-    {
-      if (character != null) characters.push(character);
-    }
-    var lowest:Int = 0;
-    if (characters.length == 0)
-    {
-      for (member in stage.members)
-      {
-        if (member != null && member.zIndex >= lowest) lowest = member.zIndex + 1;
-      }
-      return lowest;
-    }
-    lowest = characters[0].zIndex;
-    for (character in characters)
-    {
-      if (character.zIndex < lowest) lowest = character.zIndex;
-    }
-    var below:Int = lowest - 1;
-    var found:Bool = false;
-    for (member in stage.members)
-    {
-      if (member == null || characters.contains(member) || member.zIndex >= lowest) continue;
-      if (!found || member.zIndex > below)
-      {
-        below = member.zIndex;
-        found = true;
-      }
-    }
-    if (!found) return lowest - 1;
-    if (below + 1 >= lowest)
-    {
-      // No hay lugar: se corre todo lo de adelante.
-      for (member in stage.members)
-      {
-        if (member != null && member.zIndex >= lowest) member.zIndex += 1000;
-      }
-    }
-    return below + 1;
+    layers.addBehindCharacters(obj);
   }
 
   /**
@@ -1527,111 +1893,7 @@ class PsychPlay
    */
   public function removeObject(obj:FlxBasic):Void
   {
-    if (obj == null) return;
-    var stage:Null<Stage> = game.currentStage;
-    if (stage != null && Std.isOfType(obj, FlxSprite) && stage.members.contains(cast obj)) stage.remove(cast obj, true);
-    if (game.members.contains(obj)) game.remove(obj, true);
-    var over:Null<GameOverSubState> = GameOverSubState.instance;
-    if (over != null && over.members.contains(obj)) over.remove(obj, true);
-    var custom:Null<PsychCustomSubstate> = PsychCustomSubstate.instance;
-    if (custom != null && custom.members.contains(obj)) custom.remove(obj, true);
-  }
-
-  public function getObjectOrder(obj:Dynamic, ?group:String):Int
-  {
-    if (group != null)
-    {
-      var groupObj:Dynamic = PsychLuaUtils.getObjectDirectly(group);
-      if (groupObj == null)
-      {
-        PsychLua.luaTrace('getObjectOrder: Group $group doesn\'t exist!', false, false, FlxColor.RED);
-        return -1;
-      }
-      var members:Dynamic = Std.isOfType(groupObj, Array) ? groupObj : PsychLuaUtils.getField(groupObj, 'members');
-      return members == null ? -1 : (members : Array<Dynamic>).indexOf(obj);
-    }
-    var stage:Null<Stage> = game.currentStage;
-    if (stage != null && Std.isOfType(obj, FlxSprite) && stage.members.contains(cast obj)) return stage.members.indexOf(cast obj);
-    if (PsychCustomSubstate.instance != null) return PsychCustomSubstate.instance.members.indexOf(obj);
-    return game.members.indexOf(obj);
-  }
-
-  public function setObjectOrder(obj:Dynamic, position:Int, ?group:String):Void
-  {
-    if (group != null)
-    {
-      var groupObj:Dynamic = PsychLuaUtils.getObjectDirectly(group);
-      if (groupObj == null)
-      {
-        PsychLua.luaTrace('setObjectOrder: Group $group doesn\'t exist!', false, false, FlxColor.RED);
-        return;
-      }
-      if (Std.isOfType(groupObj, Array))
-      {
-        (groupObj : Array<Dynamic>).remove(obj);
-        (groupObj : Array<Dynamic>).insert(position, obj);
-      }
-      else
-      {
-        groupObj.remove(obj, true);
-        groupObj.insert(position, obj);
-      }
-      return;
-    }
-    if (!Std.isOfType(obj, FlxBasic)) return;
-    var stage:Null<Stage> = game.currentStage;
-    var inStage:Bool = stage != null && Std.isOfType(obj, FlxSprite) && stage.members.contains(cast obj);
-    if (!inStage && stage != null && Std.isOfType(obj, FlxSprite) && usesGameCamera(cast obj) && !inGameOver)
-    {
-      // Un sprite del juego que se ordena con los personajes: pasa al escenario.
-      removeObject(obj);
-      var sprite:FlxSprite = cast obj;
-      @:privateAccess var cameras = sprite._cameras;
-      stage.add(sprite);
-      @:privateAccess sprite._cameras = cameras;
-      inStage = true;
-    }
-    if (inStage)
-    {
-      placeInStage(stage, cast obj, position);
-      return;
-    }
-    var target:Dynamic = PsychCustomSubstate.instance != null ? PsychCustomSubstate.instance : game;
-    target.remove(obj, true);
-    target.insert(position, obj);
-  }
-
-  function usesGameCamera(sprite:FlxSprite):Bool
-  {
-    @:privateAccess var cameras:Null<Array<FlxCamera>> = sprite._cameras;
-    return cameras == null || cameras.length == 0 || cameras.contains(game.camGame);
-  }
-
-  /**
-   * Pone un sprite en un lugar del escenario cambiando su `zIndex` (el escenario se ordena por `zIndex`).
-   */
-  function placeInStage(stage:Stage, sprite:FlxSprite, position:Int):Void
-  {
-    stage.refresh();
-    var others:Array<FlxSprite> = stage.members.filter(member -> member != null && member != sprite);
-    if (position < 0) position = 0;
-    if (position > others.length) position = others.length;
-    var before:Null<FlxSprite> = position > 0 ? others[position - 1] : null;
-    var after:Null<FlxSprite> = position < others.length ? others[position] : null;
-    if (before == null && after == null) sprite.zIndex = 0;
-    else if (before == null) sprite.zIndex = after.zIndex - 1;
-    else if (after == null) sprite.zIndex = before.zIndex + 1;
-    else
-    {
-      if (after.zIndex - before.zIndex < 2)
-      {
-        var shift:Int = 10;
-        for (i in position...others.length)
-          others[i].zIndex += shift;
-      }
-      sprite.zIndex = before.zIndex + 1;
-    }
-    stage.refresh();
+    layers.remove(obj);
   }
 
   //
@@ -1749,18 +2011,12 @@ class PsychPlay
 
   public function moveCamera(isDad:Bool):Void
   {
-    var character:Null<BaseCharacter> = isDad ? dad : boyfriend;
-    if (character == null) return;
-    var point = character.cameraFocusPoint;
-    game.cameraFollowPoint.setPosition(point.x, point.y);
+    focus.moveTo(isDad ? 'dad' : 'bf');
   }
 
   public function moveCameraToGirlfriend():Void
   {
-    var character:Null<BaseCharacter> = gf;
-    if (character == null) return;
-    var point = character.cameraFocusPoint;
-    game.cameraFollowPoint.setPosition(point.x, point.y);
+    focus.moveTo('gf');
   }
 
   public function setHealthBarColors(?left:FlxColor, ?right:FlxColor):Void

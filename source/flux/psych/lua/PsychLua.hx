@@ -46,6 +46,13 @@ class PsychLua
   public var luau:Null<flux.psych.scripts.PsychLuauClassic> = null;
   #end
 
+  #if FLUX_SCRIPTS_ALLOWED
+  /**
+   * Los intérpretes de otros lenguajes que creó este script (`runHaxeCode`, `runFluxScript`...), por extensión.
+   */
+  public var codeScripts:Map<String, flux.scripting.FluxScript> = new Map<String, flux.scripting.FluxScript>();
+  #end
+
   static var callbacksReady:Bool = false;
 
   /**
@@ -275,6 +282,11 @@ class PsychLua
   public function stop():Void
   {
     closed = true;
+    #if FLUX_SCRIPTS_ALLOWED
+    for (script in codeScripts)
+      script.destroy();
+    codeScripts.clear();
+    #end
     #if LUAU_ALLOWED
     if (luau != null)
     {
@@ -410,6 +422,7 @@ class PsychLuaCallbacks
     PsychLuaShaders.register();
     PsychLuaDeprecated.register();
     PsychLuaMisc.register();
+    PsychLuaScripts.register();
   }
 
   /**

@@ -190,9 +190,6 @@ class PsychLuaFunctions
       }
       luaTrace("addLuaScript: Script doesn't exist!", false, false, FlxColor.RED);
     });
-    add("addHScript", function(scriptFile:String, ?ignoreAlreadyRunning:Bool = false) {
-      luaTrace("addHScript: HScript de Psych todavía no está en Flux Slice.", false, false, FlxColor.RED);
-    });
     add("removeLuaScript", function(luaFile:String) {
       var luaPath:Null<String> = findScript(luaFile);
       if (luaPath != null && game != null)
@@ -210,10 +207,6 @@ class PsychLuaFunctions
       }
 
       luaTrace('removeLuaScript: Script $luaFile isn\'t running!', false, false, FlxColor.RED);
-      return false;
-    });
-    add("removeHScript", function(scriptFile:String) {
-      luaTrace("removeHScript: HScript de Psych todavía no está en Flux Slice.", false, false, FlxColor.RED);
       return false;
     });
 
@@ -246,7 +239,7 @@ class PsychLuaFunctions
 
     add("getObjectOrder", function(obj:String, ?group:String = null) {
       var leObj:Dynamic = PsychLuaUtils.getObjectDirectly(obj);
-      if (leObj != null && game != null) return game.getObjectOrder(leObj, group);
+      if (leObj != null && game != null) return game.layers.getOrder(leObj, group);
       luaTrace('getObjectOrder: Object $obj doesn\'t exist!', false, false, FlxColor.RED);
       return -1;
     });
@@ -254,7 +247,7 @@ class PsychLuaFunctions
       var leObj:Dynamic = PsychLuaUtils.getObjectDirectly(obj);
       if (leObj != null && game != null)
       {
-        game.setObjectOrder(leObj, position, group);
+        game.layers.setOrder(leObj, position, group);
         return;
       }
       luaTrace('setObjectOrder: Object $obj doesn\'t exist!', false, false, FlxColor.RED);
@@ -279,14 +272,14 @@ class PsychLuaFunctions
                 loopDelay: myOptions.loopDelay,
 
                 onUpdate: function(twn:FlxTween) {
-                  if (myOptions.onUpdate != null) game?.callOnLuas(myOptions.onUpdate, [originalTag, vars]);
+                  if (myOptions.onUpdate != null) game?.callOnScripts(myOptions.onUpdate, [originalTag, vars]);
                 },
                 onStart: function(twn:FlxTween) {
-                  if (myOptions.onStart != null) game?.callOnLuas(myOptions.onStart, [originalTag, vars]);
+                  if (myOptions.onStart != null) game?.callOnScripts(myOptions.onStart, [originalTag, vars]);
                 },
                 onComplete: function(twn:FlxTween) {
                   if (twn.type == FlxTweenType.ONESHOT || twn.type == FlxTweenType.BACKWARD) variables.remove(tag);
-                  if (myOptions.onComplete != null) game?.callOnLuas(myOptions.onComplete, [originalTag, vars]);
+                  if (myOptions.onComplete != null) game?.callOnScripts(myOptions.onComplete, [originalTag, vars]);
                 }
               } : null));
             return tag;
@@ -300,13 +293,13 @@ class PsychLuaFunctions
                 loopDelay: myOptions.loopDelay,
 
                 onUpdate: function(twn:FlxTween) {
-                  if (myOptions.onUpdate != null) game?.callOnLuas(myOptions.onUpdate, [null, vars]);
+                  if (myOptions.onUpdate != null) game?.callOnScripts(myOptions.onUpdate, [null, vars]);
                 },
                 onStart: function(twn:FlxTween) {
-                  if (myOptions.onStart != null) game?.callOnLuas(myOptions.onStart, [null, vars]);
+                  if (myOptions.onStart != null) game?.callOnScripts(myOptions.onStart, [null, vars]);
                 },
                 onComplete: function(twn:FlxTween) {
-                  if (myOptions.onComplete != null) game?.callOnLuas(myOptions.onComplete, [null, vars]);
+                  if (myOptions.onComplete != null) game?.callOnScripts(myOptions.onComplete, [null, vars]);
                 }
               } : null);
         }
@@ -363,7 +356,7 @@ class PsychLuaFunctions
               ease: PsychLuaUtils.getTweenEaseByString(ease),
               onComplete: function(twn:FlxTween) {
                 variables.remove(tag);
-                game?.callOnLuas('onTweenCompleted', [originalTag, vars]);
+                game?.callOnScripts('onTweenCompleted', [originalTag, vars]);
               }
             }));
           return tag;
@@ -443,7 +436,7 @@ class PsychLuaFunctions
       tag = PsychLuaUtils.formatVariable('timer_$tag');
       variables.set(tag, new FlxTimer().start(time, function(tmr:FlxTimer) {
         if (tmr.finished) variables.remove(tag);
-        game?.callOnLuas('onTimerCompleted', [originalTag, tmr.loops, tmr.loopsLeft]);
+        game?.callOnScripts('onTimerCompleted', [originalTag, tmr.loops, tmr.loopsLeft]);
       }, loops));
       return tag;
     });
@@ -779,7 +772,7 @@ class PsychLuaFunctions
       if (destroy)
       {
         variables.remove(tag);
-        (obj : FlxBasic).destroy();
+        PsychLuaUtils.destroyValue(obj);
       }
     });
 
@@ -881,7 +874,7 @@ class PsychLuaFunctions
 
         variables.set(tag, FlxG.sound.play(PsychLuaPaths.sound(sound), volume, loop, null, true, function() {
           if (!loop) variables.remove(tag);
-          game?.callOnLuas('onSoundFinished', [originalTag]);
+          game?.callOnScripts('onSoundFinished', [originalTag]);
         }));
         return tag;
       }
@@ -1019,7 +1012,7 @@ class PsychLuaFunctions
     twn.onComplete = function(t:FlxTween) {
       if (oldComplete != null) oldComplete(t);
       variables.remove(tag);
-      game?.callOnLuas('onTweenCompleted', vars == null ? [originalTag] : [originalTag, vars]);
+      game?.callOnScripts('onTweenCompleted', vars == null ? [originalTag] : [originalTag, vars]);
     };
     variables.set(tag, twn);
     return tag;
@@ -1039,7 +1032,7 @@ class PsychLuaFunctions
             ease: PsychLuaUtils.getTweenEaseByString(ease),
             onComplete: function(twn:FlxTween) {
               variables.remove(tag);
-              game?.callOnLuas('onTweenCompleted', [originalTag, vars]);
+              game?.callOnScripts('onTweenCompleted', [originalTag, vars]);
             }
           }));
       }
@@ -1068,7 +1061,7 @@ class PsychLuaFunctions
           ease: PsychLuaUtils.getTweenEaseByString(ease),
           onComplete: function(twn:FlxTween) {
             variables.remove(tag);
-            game?.callOnLuas('onTweenCompleted', [originalTag]);
+            game?.callOnScripts('onTweenCompleted', [originalTag]);
           }
         }));
       return tag;

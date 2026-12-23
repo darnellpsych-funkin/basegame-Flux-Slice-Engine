@@ -178,7 +178,8 @@ class BaseCharacter extends Bopper
     {
       throw 'Could not find character data for characterId: $characterId';
     }
-    else if (_data.renderType != renderType)
+    // Flux Slice: si un mod de Psych reemplaza a este personaje, el tipo es otro y no es un error (ver `CharacterDataParser`).
+    else if (_data.renderType != renderType #if FEATURE_PSYCH_MODS && !flux.psych.PsychCharacter.isPsych(_data) #end)
     {
       throw 'Render type mismatch for character ($characterId): expected ${renderType}, got ${_data.renderType}';
     }
