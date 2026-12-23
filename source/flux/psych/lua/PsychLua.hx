@@ -86,6 +86,17 @@ class PsychLua
       stop();
       return;
     }
+    #if FLUX_ZS
+    if (flux.psych.scripts.PsychZS.isZS(this.scriptName))
+    {
+      code = flux.psych.scripts.PsychZS.transpile(this.scriptName, code);
+      if (code == null)
+      {
+        stop();
+        return;
+      }
+    }
+    #end
 
     #if LUAU_ALLOWED
     if (luau != null)

@@ -1234,12 +1234,19 @@ class PlayState extends MusicBeatSubState
 
     if (subState == null && cameraZoomRate > 0.0)
     {
+      #if FEATURE_PSYCH_LUA
+      // Flux Slice: el zoom que un script de Psych le puso a la cámara (`camGame.zoom`) se va de a poco, como en Psych.
+      flux.psych.lua.PsychPlay.beforeCameraZoom(elapsed);
+      #end
       cameraBopMultiplier = FlxMath.lerp(1.0, cameraBopMultiplier, Math.pow(decayRate, dt));
 
       var zoomPlusBop = currentCameraZoom * cameraBopMultiplier;
       if (!debugUnbindCameraZoom) FlxG.camera.zoom = zoomPlusBop;
 
       camHUD.zoom = FlxMath.lerp(defaultHUDCameraZoom, camHUD.zoom, Math.pow(decayRate, dt));
+      #if FEATURE_PSYCH_LUA
+      flux.psych.lua.PsychPlay.afterCameraZoom();
+      #end
     }
 
     if (currentStage != null && currentStage.getBoyfriend() != null)
@@ -1873,6 +1880,10 @@ class PlayState extends MusicBeatSubState
       && (Conductor.instance.currentStep + cameraZoomRateOffset * Constants.STEPS_PER_BEAT) % (cameraZoomRate * Constants.STEPS_PER_BEAT) == 0)
     {
       // Set zoom multiplier for camera bop.
+      #if FEATURE_PSYCH_LUA
+      // Flux Slice: con scripts de Psych el golpe se suma al zoom que tenía la cámara.
+      if (!flux.psych.lua.PsychPlay.addCameraBop())
+      #end
       cameraBopMultiplier = cameraBopIntensity;
       // HUD camera zoom still uses old system. To change. (+3%)
       camHUD.zoom += hudCameraZoomIntensity * defaultHUDCameraZoom;

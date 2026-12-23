@@ -127,7 +127,9 @@ de Psych Engine 1.0.4 sobre el juego base:
   También los grupos (`boyfriendGroup`, `dadGroup`, `gfGroup`, `uiGroup`, `noteGroup`), los objetos del
   JSON del escenario por su nombre y el chart (`PlayState.SONG.notes[curSection]`...).
 - **Cámara:** `triggerEvent('Camera Follow Pos', x, y)`, `isCameraOnForcedPos`, `cameraSpeed`,
-  `moveCameraSection` y `boyfriendCameraOffset` (y los otros dos), como en Psych.
+  `moveCameraSection` y `boyfriendCameraOffset` (y los otros dos), como en Psych. El zoom también:
+  `camGame.zoom` vuelve de a poco a `defaultCamZoom`, y los golpes de zoom empiezan cuando canta el
+  oponente.
 - **Orden de los objetos:** `getObjectOrder`, `setObjectOrder`, `addBehindGF`... y `game.members` ven
   una sola lista, como en Psych: el fondo, los personajes (adentro de su grupo) y el HUD.
 - **Atlas de Adobe Animate:** `makeFlxAnimateSprite`, `loadAnimateAtlas`, `addAnimationBySymbol` y
@@ -176,7 +178,7 @@ Luau (el Lua de Roblox) viene compilado dentro del juego (en PC y en móvil), co
 
 Van en los mismos lugares que los `.lua` y reciben las mismas llamadas, pero del lado de HScript, como en
 Psych: `goodNoteHit(note)`, `opponentNoteHit(note)` y las demás reciben la nota. Están en PC y en móvil, y
-no hay que instalar nada: vienen con el código (`source/flux/vendor`).
+no hay que instalar nada: vienen con el código (`source/flux/vendor` y `source/flux/langs`).
 
 | Lenguaje | Extensión | De dónde viene | Desde Lua |
 |---|---|---|---|
@@ -188,6 +190,13 @@ no hay que instalar nada: vienen con el código (`source/flux/vendor`).
 | hscript-plus | `.hsp` | [hscript-plus](https://github.com/DleanJeans/hscript-plus) | `runHScriptPlus` |
 | RuleScript | `.rhx` | [RuleScript](https://github.com/Kriptel/RuleScript) 0.2.0 | `runRuleScript` |
 | NXScript | `.nx`, `.nxs` | [NXScript](https://github.com/senioritaelizabeth/NxScript) 0.5.8 | `runNXScript` |
+| TScript | `.tscript` | [TScript](https://github.com/TGlas/tscript) de Tobias Glasmachers, hecho de cero en Haxe | `runTScript` |
+| TScript clásico | `.tss` | El TScript tipo C de Kevery (2004), hecho de cero en Haxe | `runTScriptClassic` |
+| FScript | `.fss` | [FScript](https://github.com/FScriptLang/FScript) de Magnus Opera (tipo F#), hecho de cero en Haxe | `runFScript` |
+| EScript | `.escript` | [EScript](https://github.com/EScript/EScript) de Claudius Jähn, hecho de cero en Haxe | `runEScript` |
+| MScript | `.mscript` | [mscript](https://github.com/chrisrink10/mscript) de Chris Rink, hecho de cero en Haxe | `runMScript` |
+| Visual Script | `.vscript` | Nodos conectados en el editor de Flux Engine, basado en [VisualScriptEngine](https://github.com/kovacsv/VisualScriptEngine) de Viktor Kovacs | |
+| ZS Script | `.zs` | El de [ZS Engine](https://github.com/SuperHero2010/FNF-ZSEngine): pasa a Lua y es un script de Lua más (`addLuaScript`...) | |
 
 ```haxe
 // data/mi-cancion/script.hx
@@ -215,11 +224,13 @@ function goodNoteHit(note) {
 - **Desde Lua**, además de los `run...`: `addFluxScript`, `removeFluxScript`, `isFluxScriptRunning`,
   `getRunningFluxScripts`, `callFluxScript`, `runFluxFunction`, `getFluxScriptVar`,
   `setFluxScriptVar`, `callOnFluxScripts` y `setOnFluxScripts`.
+- En TScript, FScript, EScript y MScript, `onBeatHit`, `onStepHit` y `onSectionHit` reciben además el número:
+  `func onBeatHit(beat) { ... }`.
+- Los `.vscript` se hacen en el editor de Visual Script de Flux Engine y acá se pueden jugar.
 - Cómo se escribe cada uno está en el
   [README de Flux Engine](https://github.com/darnellpsych-funkin/FNF-FluxEngine#readme).
 
-**Todavía no:** los lenguajes que Flux hizo de cero (TScript, FScript, EScript, MScript, Visual Script y
-ZS Script), diálogos, crear notas desde un script (`new Note(...)`), skins de notas y splashes del mod
+**Todavía no:** diálogos, crear notas desde un script (`new Note(...)`), skins de notas y splashes del mod
 (salvo la imagen de las notas con `texture`), la barra de tiempo (el juego base no tiene) y los archivos
 sueltos en `mods/` (fuera de la carpeta de un mod).
 
@@ -241,6 +252,12 @@ sueltos en `mods/` (fuera de la carpeta de un mod).
   Barrera, Apache 2.0), **SScript** (ThomasDarkson, Apache 2.0), **hscript-improved** (Codename Crew,
   sobre el hscript de Nicolas Cannasse, MIT) y **hscript-plus** (Dlean Jeans, MIT). Los cambios para el
   juego base están marcados con `Flux Slice` o `Flux Engine` en el código.
+- **Los lenguajes hechos de cero en Haxe** (`source/flux/langs`), siguiendo el código y la documentación de sus
+  autores: **TScript** (Tobias Glasmachers, MIT), **TScript clásico**
+  (Kevery), **FScript** (Magnus Opera, MIT), **EScript** (Claudius Jähn, MIT) y **mscript** (Chris Rink,
+  Apache 2.0). **Visual Script** (`source/flux/visualscript`) está basado en VisualScriptEngine de Viktor
+  Kovacs (MIT), y **ZS Script** (`source/flux/vendor/zsscript`) es el transpilador de ZS Engine de
+  SuperHero2010 (Apache 2.0).
 
 # Getting Started
 

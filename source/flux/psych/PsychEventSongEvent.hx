@@ -130,6 +130,10 @@ class PsychEventSongEvent extends SongEvent
           {
             var gameZoom:Float = Math.isNaN(number1) ? 0.015 : number1;
             var hudZoom:Float = Math.isNaN(number2) ? 0.03 : number2;
+            #if FEATURE_PSYCH_LUA
+            if (flux.psych.lua.PsychPlay.instance != null) FlxG.camera.zoom += gameZoom;
+            else
+            #end
             if (game.currentCameraZoom != 0) game.cameraBopMultiplier += gameZoom / game.currentCameraZoom;
             game.camHUD.zoom += hudZoom;
           }

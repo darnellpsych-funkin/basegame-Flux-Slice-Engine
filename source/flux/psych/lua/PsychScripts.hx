@@ -175,13 +175,16 @@ class PsychScripts
 
   /**
    * Las extensiones de los scripts que se cargan solos: `.lua`, con Luau también `.luauc` (el Lua de
-   * Psych en Luau), y las de los demás lenguajes (`PsychScriptLoader`).
+   * Psych en Luau), `.zs` (ZS Engine, pasa a Lua) y las de los demás lenguajes (`PsychScriptLoader`).
    */
   public static function extensions():Array<String>
   {
     var result:Array<String> = ['.lua'];
     #if LUAU_ALLOWED
     result.push('.luauc');
+    #end
+    #if FLUX_ZS
+    result.push('.zs');
     #end
     #if FLUX_SCRIPTS_ALLOWED
     for (ext in flux.psych.scripts.PsychScriptLoader.extensions())

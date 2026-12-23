@@ -14,7 +14,7 @@ import flux.scripting.FluxScript;
  * Todos tienen lo de `PsychScriptPreset` (las clases y funciones de un `.hx` de Psych y las de Flux
  * Engine) y usan los objetos del juego directo: `game.boyfriend.alpha = 0.5`.
  *
- * (Los `.luauc` son el Lua de Psych en Luau: los crea `PsychLua`.)
+ * (Los `.luauc`, el Lua de Psych en Luau, y los `.zs` de ZS Engine los crea `PsychLua`.)
  */
 class PsychScriptLoader
 {
@@ -58,6 +58,24 @@ class PsychScriptLoader
     for (ext in ['.nx', '.nxs'])
       languages.set(ext, (path, code) -> new flux.scripting.FluxNXScript(path, code));
     #end
+    // Los lenguajes que Flux hizo de cero en Haxe (`source/flux/langs`)
+    #if TSCRIPT_ALLOWED
+    languages.set('.tscript', (path, code) -> new flux.scripting.FluxTScript(path, code, PsychPlay.instance));
+    languages.set('.tss', (path, code) -> new flux.scripting.FluxTsClassic(path, code, PsychPlay.instance));
+    #end
+    #if FSCRIPT_ALLOWED
+    languages.set('.fss', (path, code) -> new flux.scripting.FluxFScript(path, code, PsychPlay.instance));
+    #end
+    #if ESCRIPT_ALLOWED
+    languages.set('.escript', (path, code) -> new flux.scripting.FluxEScript(path, code, PsychPlay.instance));
+    #end
+    #if MSCRIPT_ALLOWED
+    languages.set('.mscript', (path, code) -> new flux.scripting.FluxMScript(path, code, PsychPlay.instance));
+    #end
+    #if VISUALSCRIPT_ALLOWED
+    // Visual Script: los nodos conectados en el editor de Flux Engine
+    languages.set('.vscript', (path, code) -> new PsychVisualScript(path, code));
+    #end
     return languages;
   }
 
@@ -65,7 +83,8 @@ class PsychScriptLoader
    * El orden en el que se buscan las extensiones (los scripts de una canción se cargan en este orden).
    */
   static final ORDER:Array<String> = [
-    '.hx', '.hscript', '.flux', '.fluxx', '.luau', '.hxs', '.ss', '.hsp', '.rhx', '.nx', '.nxs'
+    '.hx', '.hscript', '.flux', '.fluxx', '.luau', '.hxs', '.ss', '.hsp', '.rhx', '.nx', '.nxs', '.tscript', '.tss', '.fss', '.escript', '.mscript',
+    '.vscript'
   ];
 
   /**

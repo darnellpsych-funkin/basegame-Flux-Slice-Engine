@@ -336,8 +336,6 @@ class PsychLuaFunctions
           var cam:Dynamic = variables.get(camera);
           if (cam == null || !Std.isOfType(cam, FlxCamera)) camera = 'camGame';
       }
-      // En el juego base el zoom del juego sale de `defaultCamZoom`: se anima ese.
-      if (camera == 'camGame') return oldTweenFunction(tag, 'game', {defaultCamZoom: value}, duration, ease, 'doTweenZoom');
       return oldTweenFunction(tag, camera, {zoom: value}, duration, ease, 'doTweenZoom');
     });
     add("doTweenColor", function(tag:String, vars:String, targetColor:String, duration:Float, ?ease:String = 'linear') {

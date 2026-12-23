@@ -15,9 +15,10 @@ import flux.scripting.FluxScript;
  * - Las de Psych Engine 1.0.4 (`HScript.implement` y `FunkinLua`; ShadowMario, Apache 2.0): `runHaxeCode`,
  *   `runHaxeFunction`, `addHaxeLibrary`, `addHScript` y `removeHScript`.
  * - Las de Flux Engine: `runFluxScript`, `runFluxScriptX`, `runLuau`, `runHScriptImproved`, `runSScript`,
- *   `runHScriptPlus`, `runRuleScript`, `runNXScript`, `runFluxFunction`, `addFluxScript`,
- *   `removeFluxScript`, `isFluxScriptRunning`, `getRunningFluxScripts`, `callFluxScript`,
- *   `getFluxScriptVar`, `setFluxScriptVar`, `callOnFluxScripts` y `setOnFluxScripts`.
+ *   `runHScriptPlus`, `runRuleScript`, `runNXScript`, `runTScript`, `runTScriptClassic`, `runFScript`,
+ *   `runEScript`, `runMScript`, `runFluxFunction`, `addFluxScript`, `removeFluxScript`,
+ *   `isFluxScriptRunning`, `getRunningFluxScripts`, `callFluxScript`, `getFluxScriptVar`,
+ *   `setFluxScriptVar`, `callOnFluxScripts` y `setOnFluxScripts`.
  *
  * Cada script de Lua tiene su propio intérprete por lenguaje, así las variables y funciones siguen entre una
  * llamada y otra.
@@ -229,6 +230,11 @@ class PsychLuaScripts
     {func: 'runHScriptPlus', ext: '.hsp', names: ['hscriptplus', 'hsplus', 'hsp']},
     {func: 'runRuleScript', ext: '.rhx', names: ['rulescript', 'rule', 'rhx']},
     {func: 'runNXScript', ext: '.nx', names: ['nxscript', 'nx', 'nxs']},
+    {func: 'runTScript', ext: '.tscript', names: ['tscript']},
+    {func: 'runTScriptClassic', ext: '.tss', names: ['tscriptclassic', 'tscriptclasico', 'tscriptclsico', 'tss']},
+    {func: 'runFScript', ext: '.fss', names: ['fscript', 'fss']},
+    {func: 'runEScript', ext: '.escript', names: ['escript', 'es']},
+    {func: 'runMScript', ext: '.mscript', names: ['mscript', 'ms']},
     {func: 'runHaxeCode', ext: '.hx', names: ['hscript', 'haxe', 'hx']},
   ];
 

@@ -488,8 +488,9 @@ class Project extends HXProject
   /**
    * `-DFEATURE_FLUX_LANGUAGES`
    * Flux Slice: if this flag is enabled, Psych Engine mods can use the rest of Flux Engine's scripting languages:
-   * `.hxs` (hscript-improved), `.ss` (SScript), `.hsp` (hscript-plus), `.rhx` (RuleScript) and `.nx`/`.nxs` (NXScript).
-   * The interpreters are bundled in `source/flux/vendor`, so there is nothing else to install.
+   * `.hxs` (hscript-improved), `.ss` (SScript), `.hsp` (hscript-plus), `.rhx` (RuleScript), `.nx`/`.nxs` (NXScript),
+   * `.tscript`/`.tss` (TScript), `.fss` (FScript), `.escript` (EScript), `.mscript` (MScript), `.vscript` (Visual Script) and
+   * `.zs` (ZS Script). The interpreters are bundled in `source/flux/vendor` and `source/flux/langs`, so there is nothing else to install.
    */
   static final FEATURE_FLUX_LANGUAGES:FeatureFlag = "FEATURE_FLUX_LANGUAGES";
 
@@ -1071,7 +1072,11 @@ class Project extends HXProject
     }
     if (FEATURE_FLUX_LANGUAGES.isEnabled(this))
     {
-      for (name in ["HSCRIPT_IMPROVED_ALLOWED", "SSCRIPT_ALLOWED", "HSCRIPT_PLUS_ALLOWED", "RULESCRIPT_ALLOWED", "NXSCRIPT_ALLOWED"]) setHaxedef(name);
+      for (name in [
+        "HSCRIPT_IMPROVED_ALLOWED", "SSCRIPT_ALLOWED", "HSCRIPT_PLUS_ALLOWED", "RULESCRIPT_ALLOWED", "NXSCRIPT_ALLOWED", "TSCRIPT_ALLOWED",
+        "FSCRIPT_ALLOWED", "ESCRIPT_ALLOWED", "MSCRIPT_ALLOWED", "VISUALSCRIPT_ALLOWED", "FLUX_ZS"
+      ])
+        setHaxedef(name);
     }
     if (FEATURE_PSYCH_LUAU.isEnabled(this) || FEATURE_PSYCH_HSCRIPT.isEnabled(this) || FEATURE_FLUX_LANGUAGES.isEnabled(this))
     {
@@ -1145,6 +1150,7 @@ class Project extends HXProject
       this.sources.push(Path.join([vendor, 'nxscript', 'src'])); // NXScript 0.5.8 (Elizabeth Barrera)
       this.sources.push(Path.join([vendor, 'hscript'])); // hscript 2.6.0 (Haxe Foundation), used by RuleScript
       this.sources.push(Path.join([vendor, 'rulescript'])); // RuleScript 0.2.0 (Kriptel)
+      this.sources.push(Path.join([vendor, 'zsscript', 'src'])); // ZS Script (SuperHero2010), from ZS Engine
 
       // RuleScript extends hscript with these macros (from its extraParams.hxml).
       addHaxeMacro("addMetadata('@:build(rulescript.macro.ExprMacro.build())', 'hscript.ExprDef')");
