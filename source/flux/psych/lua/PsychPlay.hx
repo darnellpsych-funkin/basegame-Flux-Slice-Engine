@@ -120,6 +120,11 @@ class PsychPlay
   var cameraRate:Float = 1;
   var savedZoomRate:Float = 0;
   var camZoomingDecayValue:Float = 1;
+
+  /**
+   * El último zoom que puso el juego.
+   */
+  var gameZoom:Float = 0;
   var pendingReload:Bool = false;
   var createPostPending:Bool = false;
   var inGameOver:Bool = false;
@@ -179,6 +184,52 @@ class PsychPlay
     // El juego base vuelve a la velocidad normal en cada cambio de cámara; en Psych `cameraSpeed` queda.
     if (instance.cameraRate != 1 && FlxG.camera.followLerp > 0) FlxG.camera.followLerp = Constants.DEFAULT_CAMERA_FOLLOW_RATE * instance.cameraRate;
     instance.callOnScripts('onUpdatePost', [elapsed]);
+  }
+
+  /**
+   * Antes de que el juego calcule el zoom. En Psych los scripts cambian `camGame.zoom` y vuelve de a poco a
+   * `defaultCamZoom`; el juego base lo pisa en cada cuadro. Lo que cambió un script pasa al golpe de zoom del juego,
+   * que también vuelve de a poco.
+   */
+  public static function beforeCameraZoom(elapsed:Float):Void
+  {
+    if (instance == null) return;
+    var game:PlayState = instance.game;
+    var base:Float = game.currentCameraZoom;
+    if (base > 0 && instance.gameZoom > 0)
+    {
+      var zoom:Float = FlxG.camera.zoom;
+      var changed:Float = zoom - instance.gameZoom;
+      // (Si ya es el que corresponde, lo cambió el juego: al reiniciar vuelve al del escenario.)
+      if (Math.abs(changed) > 0.000001 && Math.abs(zoom - base * game.cameraBopMultiplier) > 0.000001)
+        game.cameraBopMultiplier += changed / base;
+    }
+
+    // `camZoomingDecay`: más rápido o más lento que lo normal (el juego base baja un 5 % por cuadro a 60 FPS).
+    var decay:Float = instance.camZoomingDecayValue;
+    if (decay == 1) return;
+    var ratio:Float = Math.exp(-elapsed * 3.125 * decay) / Math.pow(0.95, elapsed * 60);
+    game.cameraBopMultiplier = 1 + (game.cameraBopMultiplier - 1) * ratio;
+    game.camHUD.zoom = game.defaultHUDCameraZoom + (game.camHUD.zoom - game.defaultHUDCameraZoom) * ratio;
+  }
+
+  /**
+   * Después de que el juego puso el zoom.
+   */
+  public static function afterCameraZoom():Void
+  {
+    if (instance != null) instance.gameZoom = FlxG.camera.zoom;
+  }
+
+  /**
+   * El golpe de zoom de cada compás: con scripts de Psych se suma al zoom que tiene la cámara (el juego base lo pisa).
+   * `false` si no hay scripts.
+   */
+  public static function addCameraBop():Bool
+  {
+    if (instance == null) return false;
+    instance.game.cameraBopMultiplier += instance.game.cameraBopIntensity - 1;
+    return true;
   }
 
   /**
@@ -283,13 +334,46 @@ class PsychPlay
     buildStrumLineNotes();
     FluxInput.onGhostTap.add(ghostTap);
     savedZoomRate = game.cameraZoomRate;
+    camZoomingDecayValue = 1;
+    // En Psych la cámara no da golpes de zoom hasta que canta el oponente.
+    if (modDirectory != '') camZooming = false;
     setupStage();
 
+    var zoomReady:Bool = false;
     for (script in scripts)
+    {
+      // En Psych la cámara toma `defaultCamZoom` después de los scripts de `scripts/`, el escenario y los personajes.
+      if (!zoomReady && !FIRST_SCRIPTS.match(script))
+      {
+        zoomReady = true;
+        snapZoom();
+      }
       startScript(script);
+    }
+    if (!zoomReady) snapZoom();
 
     for (event in psychEvents())
       callOnScripts('onEventPushed', [event.name, event.value1, event.value2, event.time]);
+  }
+
+  static final FIRST_SCRIPTS:EReg = ~/\/(scripts|stages|characters)\/[^\/]+$/;
+
+  /**
+   * La cámara va directo a `defaultCamZoom`.
+   */
+  function snapZoom():Void
+  {
+    game.cameraBopMultiplier = 1;
+    FlxG.camera.zoom = game.currentCameraZoom;
+    gameZoom = FlxG.camera.zoom;
+  }
+
+  /**
+   * Tocó una nota el oponente: en las canciones de un mod de Psych la cámara empieza a dar golpes de zoom.
+   */
+  public function opponentSang():Void
+  {
+    if (modDirectory != '' && game.currentSong?.id != 'tutorial') camZooming = true;
   }
 
   /**
@@ -851,6 +935,9 @@ class PsychPlay
       excludeValues = excludeValues.copy();
     if (!excludeValues.contains(PsychLuaUtils.Function_Continue)) excludeValues.push(PsychLuaUtils.Function_Continue);
 
+    // Los lenguajes propios de Flux reciben también el número: `onBeatHit(beat)` (en Psych estas no llevan nada).
+    var count:Null<Array<Dynamic>> = args.length > 0 ? null : countFor(funcToCall);
+
     var closedScripts:Array<flux.scripting.FluxScript> = [];
     for (script in hscriptArray.copy())
     {
@@ -861,7 +948,7 @@ class PsychPlay
       }
       if (exclusions.contains(script.origin) || !script.exists(funcToCall)) continue;
 
-      var myValue:Dynamic = script.call(funcToCall, args);
+      var myValue:Dynamic = script.call(funcToCall, (count != null && Std.isOfType(script, flux.scripting.FluxLangScript)) ? count : args);
       if ((myValue == PsychLuaUtils.Function_StopHScript || myValue == PsychLuaUtils.Function_StopAll)
         && !excludeValues.contains(myValue)
         && !ignoreStops)
@@ -875,6 +962,20 @@ class PsychPlay
     for (script in closedScripts)
       hscriptArray.remove(script);
     return returnVal;
+  }
+
+  /**
+   * El número que cuenta `onStepHit`, `onBeatHit` y `onSectionHit` (`null` si es otra función).
+   */
+  function countFor(funcToCall:String):Null<Array<Dynamic>>
+  {
+    return switch (funcToCall)
+    {
+      case 'onStepHit': [Conductor.instance.currentStep];
+      case 'onBeatHit': [Conductor.instance.currentBeat];
+      case 'onSectionHit': [curSection];
+      default: null;
+    };
   }
 
   public function setOnScripts(variable:String, arg:Dynamic, ?exclusions:Array<String>):Void
@@ -1329,7 +1430,11 @@ class PsychPlay
     return game.currentCameraZoom;
 
   function set_defaultCamZoom(value:Float):Float
+  {
+    // En Psych la cámara va de a poco al zoom nuevo: lo que falta queda como un golpe de zoom.
+    if (value > 0 && game.currentCameraZoom > 0) game.cameraBopMultiplier *= game.currentCameraZoom / value;
     return game.currentCameraZoom = value;
+  }
 
   public var camZooming(get, set):Bool;
 

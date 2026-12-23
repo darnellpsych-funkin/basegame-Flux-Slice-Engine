@@ -543,6 +543,7 @@ class PsychNotes
     else
     {
       game.callOnNoteScripts('opponentNoteHitPre', args, note);
+      game.opponentSang();
       game.callOnNoteScripts('opponentNoteHit', args, note);
     }
   }
@@ -677,6 +678,7 @@ class PsychNotes
           else
           {
             game.callOnNoteScripts('opponentNoteHitPre', args, hold);
+            game.opponentSang();
             game.callOnNoteScripts('opponentNoteHit', args, hold);
           }
         }

@@ -79,6 +79,14 @@ class PsychScriptPreset
       return Std.isOfType(parent, PsychPlay) ? (parent : PsychPlay).memberNames() : null;
     };
     flux.scripting.FluxFields.creator = PsychScriptObjects.create;
+
+    // Los `print(...)` de los lenguajes de `source/flux/langs`.
+    flux.scripting.FluxLangScript.printHandler = function(script:FluxScript, text:String) {
+      var game:Null<PsychPlay> = PsychPlay.instance;
+      if (game != null) game.addTextToDebug(text, FlxColor.WHITE);
+      else
+        trace(' PSYCH '.bold() + ' [${script.language}] $text');
+    };
     #end
 
     #if LUAU_ALLOWED
