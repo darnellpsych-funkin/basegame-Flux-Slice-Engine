@@ -216,6 +216,14 @@ class CharacterDataParser
       }
     }
 
+    #if FEATURE_PSYCH_MODS
+    // Flux Slice: un personaje que reemplaza un mod de Psych Engine no usa la clase con script del juego base.
+    for (charId => charData in characterCache)
+    {
+      if (flux.psych.PsychCharacter.isPsych(charData)) characterScriptedClass.remove(charId);
+    }
+    #end
+
     log(' INFO '.info() + 'Successfully loaded ${characterCache.size()} stages.');
   }
 

@@ -26,6 +26,7 @@ import flux.psych.lua.PsychLua.PsychLuaCallbacks;
 import flux.psych.lua.PsychLuaMisc.PsychCustomSubstate;
 import flux.psych.lua.PsychLuaPaths;
 import flux.psych.lua.PsychLuaUtils;
+import flux.psych.lua.PsychModchartSprite;
 import flux.psych.lua.PsychPlay;
 import flux.psych.lua.PsychScripts;
 import flux.psych.lua.PsychStatics;
@@ -35,8 +36,8 @@ import funkin.play.Countdown.CountdownStep;
 import funkin.play.character.BaseCharacter;
 
 /**
- * Flux Slice: lo que tienen los scripts de los mods de Psych que no son de Lua (`.luau`, y los demás
- * lenguajes de Flux que se vayan sumando).
+ * Flux Slice: lo que tienen los scripts de los mods de Psych que no son de Lua (`.hx`, `.flux`, `.luau` y
+ * los demás lenguajes de `PsychScriptLoader`).
  *
  * Son las clases y funciones del HScript de Psych Engine 1.0.4 (`HScript.preset`; ShadowMario, Apache 2.0)
  * y las de Flux Engine (`FluxScriptHandler.preset` y `FluxHxsPreset`), llevadas al juego base:
@@ -45,7 +46,9 @@ import funkin.play.character.BaseCharacter;
  *   `game.notes`...). Los objetos del juego base también entienden los nombres de Psych
  *   (`game.boyfriend.curCharacter`, `note.noteData`, `note.mustPress`, `strum.direction`...), como
  *   `getProperty` en Lua.
- * - `PlayState`, `Paths`, `Conductor`, `ClientPrefs`, `FlxColor`, `Countdown`... son los de Psych.
+ * - `PlayState`, `Paths`, `Conductor`, `ClientPrefs`, `FlxColor`, `Countdown`... son los de Psych, y
+ *   `new Character(x, y, 'pico')`, `new HealthIcon('pico')`, `new BGSprite(...)` y `new Alphabet(...)`
+ *   reciben lo mismo que en Psych (`PsychScriptObjects`).
  * - `add`, `setVar`, `getVar`, `debugPrint`, `getModSetting`, `keyJustPressed`, `getProperty`, `tween`,
  *   `timer`, `makeSprite`, `playSound`, `cameraShake`, `importScript`... (ver el README).
  *
@@ -66,6 +69,17 @@ class PsychScriptPreset
 
     FluxScript.onError = function(script:FluxScript, message:String) report(script, message, FlxColor.RED);
     FluxScript.onWarning = function(script:FluxScript, message:String) report(script, message, FlxColor.YELLOW);
+
+    #if FLUX_SCRIPTS_ALLOWED
+    // Los nombres de Psych en los objetos del juego base (boyfriend.curCharacter, note.noteData, game.health...).
+    flux.scripting.FluxFields.UNHANDLED = PsychFields.UNHANDLED;
+    flux.scripting.FluxFields.getter = PsychFields.get;
+    flux.scripting.FluxFields.setter = PsychFields.set;
+    flux.scripting.FluxFields.parentFields = function(parent:Dynamic):Null<Array<String>> {
+      return Std.isOfType(parent, PsychPlay) ? (parent : PsychPlay).memberNames() : null;
+    };
+    flux.scripting.FluxFields.creator = PsychScriptObjects.create;
+    #end
 
     #if LUAU_ALLOWED
     // require() busca en los mods (también dentro de un .zip) e import() conoce las clases de Psych.
@@ -118,13 +132,33 @@ class PsychScriptPreset
 
       // Psych Engine -> juego base
       case 'backend.Paths' | 'Paths':
-        return PsychLuaPaths;
+        return PsychPaths;
+      case 'backend.StageData' | 'StageData':
+        return PsychStageData;
+      case 'psychlua.FunkinLua' | 'FunkinLua':
+        return PsychLua;
+      case 'psychlua.ModchartSprite' | 'ModchartSprite':
+        return PsychModchartSprite;
+      case 'objects.AttachedSprite' | 'AttachedSprite':
+        return PsychScriptObjects.PsychAttachedSprite;
+      case 'sys.FileSystem':
+        return PsychFiles.PsychFileSystem;
+      case 'sys.io.File':
+        return PsychFiles.PsychFile;
       case 'psychlua.LuaUtils' | 'LuaUtils':
         return PsychLuaUtils;
       case 'psychlua.CustomSubstate' | 'CustomSubstate':
         return PsychCustomSubstate;
+      case 'backend.CoolUtil' | 'CoolUtil':
+        return PsychScriptObjects.PsychCoolUtil;
+      case 'backend.Difficulty' | 'Difficulty' | 'backend.Mods' | 'Mods':
+        return new PsychScriptObjects.PsychSongInfoView(path);
       case 'objects.Character' | 'Character':
         return BaseCharacter;
+      case 'objects.BGSprite' | 'BGSprite':
+        return PsychScriptObjects.PsychBGSprite;
+      case 'objects.Alphabet' | 'Alphabet':
+        return PsychScriptObjects.PsychAlphabet;
       case 'objects.Note' | 'Note':
         return funkin.play.notes.NoteSprite;
       case 'objects.StrumNote' | 'StrumNote':
@@ -139,6 +173,24 @@ class PsychScriptPreset
         return countdown();
       case 'backend.PsychCamera' | 'PsychCamera':
         return FlxCamera;
+      case 'backend.Controls' | 'Controls':
+        return {instance: PlayerSettings.player1?.controls};
+      case 'flxanimate.FlxAnimate' | 'flxanimate.PsychFlxAnimate' | 'FlxAnimate' | 'psychlua.ModchartAnimateSprite' | 'ModchartAnimateSprite':
+        return PsychModchartSprite;
+      case 'states.MainMenuState':
+        return funkin.ui.mainmenu.MainMenuState;
+      case 'states.FreeplayState':
+        return funkin.ui.freeplay.FreeplayState;
+      case 'states.StoryMenuState':
+        return funkin.ui.story.StoryMenuState;
+      case 'states.TitleState':
+        return funkin.ui.title.TitleState;
+      case 'states.LoadingState':
+        return funkin.ui.transition.LoadingState;
+      case 'options.OptionsState':
+        return funkin.ui.options.OptionsState;
+      case 'substates.PauseSubState':
+        return funkin.play.PauseSubState;
       case 'shaders.ErrorHandledShader.ErrorHandledRuntimeShader' | 'ErrorHandledRuntimeShader':
         return flixel.addons.display.FlxRuntimeShader;
       default:
@@ -149,8 +201,9 @@ class PsychScriptPreset
 
   /**
    * Le pone a un script las clases, variables y funciones.
+   * @param parentLua El script de Lua que lo creó (`runHaxeCode`).
    */
-  public static function apply(script:FluxScript):Void
+  public static function apply(script:FluxScript, ?parentLua:PsychLua):Void
   {
     init();
 
@@ -169,10 +222,8 @@ class PsychScriptPreset
     script.set('StringMap', haxe.ds.StringMap);
     script.set('IntMap', haxe.ds.IntMap);
     script.set('ObjectMap', haxe.ds.ObjectMap);
-    #if sys
-    script.set('File', sys.io.File);
-    script.set('FileSystem', sys.FileSystem);
-    #end
+    script.set('File', PsychFiles.PsychFile);
+    script.set('FileSystem', PsychFiles.PsychFileSystem);
 
     // ---------- Flixel ----------
     script.set('FlxG', FlxG);
@@ -233,7 +284,8 @@ class PsychScriptPreset
 
     // ---------- Psych (sobre el juego base) ----------
     script.set('PlayState', PsychPlay.instance);
-    script.set('Paths', PsychLuaPaths);
+    script.set('Paths', PsychPaths);
+    script.set('StageData', PsychStageData);
     script.set('Conductor', PsychStatics.resolveClass('Conductor'));
     script.set('ClientPrefs', PsychStatics.resolveClass('ClientPrefs'));
     script.set('GameOverSubstate', PsychStatics.resolveClass('GameOverSubstate'));
@@ -241,6 +293,12 @@ class PsychScriptPreset
     script.set('CustomSubstate', PsychCustomSubstate);
     script.set('Countdown', countdown());
     script.set('Character', BaseCharacter);
+    script.set('BGSprite', PsychScriptObjects.PsychBGSprite);
+    script.set('Alphabet', PsychScriptObjects.PsychAlphabet);
+    script.set('CoolUtil', PsychScriptObjects.PsychCoolUtil);
+    script.set('FlxAnimate', PsychModchartSprite);
+    script.set('ModchartSprite', PsychModchartSprite);
+    script.set('AttachedSprite', PsychScriptObjects.PsychAttachedSprite);
     script.set('Note', funkin.play.notes.NoteSprite);
     script.set('StrumNote', funkin.play.notes.StrumlineNote);
     script.set('HealthIcon', funkin.play.components.HealthIcon);
@@ -257,7 +315,7 @@ class PsychScriptPreset
     script.set('buildTarget', PsychLuaUtils.getBuildTarget());
     script.set('customSubstate', PsychCustomSubstate.instance);
     script.set('customSubstateName', PsychCustomSubstate.name);
-    script.set('parentLua', null);
+    script.set('parentLua', parentLua);
 
     script.set('Function_Stop', PsychLuaUtils.Function_Stop);
     script.set('Function_Continue', PsychLuaUtils.Function_Continue);
@@ -299,8 +357,7 @@ class PsychScriptPreset
     });
 
     script.set('debugPrint', function(text:Dynamic, ?color:Dynamic) {
-      var textColor:FlxColor = FlxColor.WHITE;
-      if (color != null) textColor = Std.isOfType(color, String) ? PsychLuaUtils.colorFromString(color) : FlxColor.fromInt(Std.int(color));
+      var textColor:FlxColor = colorOf(color, FlxColor.WHITE);
       var game:Null<PsychPlay> = PsychPlay.instance;
       if (game != null) game.addTextToDebug(Std.string(text), textColor);
       else
@@ -352,6 +409,7 @@ class PsychScriptPreset
       }
     });
     script.set('createCallback', function(name:String, func:Dynamic, ?funk:PsychLua) {
+      if (funk == null) funk = parentLua;
       if (funk == null)
       {
         FluxScript.onWarning(script, 'createCallback ($name): falta el script de Lua (el tercer argumento)');
@@ -411,9 +469,9 @@ class PsychScriptPreset
       if (object == null) return null;
       return FlxTween.tween(object, values, duration, {ease: easeOf(ease), onComplete: completeOf(onComplete)});
     });
-    script.set('tweenColor', function(object:FlxSprite, duration:Float, from:Int, to:Int, ?ease:Dynamic, ?onComplete:Dynamic):Null<FlxTween> {
+    script.set('tweenColor', function(object:FlxSprite, duration:Float, from:Dynamic, to:Dynamic, ?ease:Dynamic, ?onComplete:Dynamic):Null<FlxTween> {
       if (object == null) return null;
-      return FlxTween.color(object, duration, from, to, {ease: easeOf(ease), onComplete: completeOf(onComplete)});
+      return FlxTween.color(object, duration, colorOf(from, object.color), colorOf(to, FlxColor.WHITE), {ease: easeOf(ease), onComplete: completeOf(onComplete)});
     });
     script.set('cancelTweens', function(object:Dynamic) FlxTween.cancelTweensOf(object));
     script.set('timer', function(seconds:Float, callback:Dynamic, ?loops:Int = 1):FlxTimer {
@@ -438,20 +496,17 @@ class PsychScriptPreset
       var cam:Null<FlxCamera> = cameraOf(camera);
       if (cam != null) cam.shake(intensity, duration);
     });
-    script.set('cameraFlash', function(camera:Dynamic, ?flashColor:Int = 0xFFFFFFFF, ?duration:Float = 0.5, ?force:Bool = false) {
+    script.set('cameraFlash', function(camera:Dynamic, ?flashColor:Dynamic, ?duration:Float = 0.5, ?force:Bool = false) {
       var cam:Null<FlxCamera> = cameraOf(camera);
-      if (cam != null) cam.flash(flashColor, duration, null, force);
+      if (cam != null) cam.flash(colorOf(flashColor, FlxColor.WHITE), duration, null, force);
     });
-    script.set('cameraFade', function(camera:Dynamic, ?fadeColor:Int = 0xFF000000, ?duration:Float = 0.5, ?fadeIn:Bool = false, ?force:Bool = false) {
+    script.set('cameraFade', function(camera:Dynamic, ?fadeColor:Dynamic, ?duration:Float = 0.5, ?fadeIn:Bool = false, ?force:Bool = false) {
       var cam:Null<FlxCamera> = cameraOf(camera);
-      if (cam != null) cam.fade(fadeColor, duration, fadeIn, null, force);
+      if (cam != null) cam.fade(colorOf(fadeColor, FlxColor.BLACK), duration, fadeIn, null, force);
     });
 
     // ---------- Números y colores ----------
-    script.set('color', function(value:Dynamic):Int {
-      if (Std.isOfType(value, String)) return PsychLuaUtils.colorFromString(value);
-      return FlxColor.fromInt(Std.int(value));
-    });
+    script.set('color', function(value:Dynamic):Int return colorOf(value, FlxColor.WHITE));
     script.set('lerp', function(a:Float, b:Float, ratio:Float):Float return FlxMath.lerp(a, b, ratio));
     script.set('clamp', function(value:Float, min:Float, max:Float):Float return FlxMath.bound(value, min, max));
     script.set('randomInt', function(?min:Int = 0, ?max:Int = 100):Int return FlxG.random.int(min, max));
@@ -537,12 +592,11 @@ class PsychScriptPreset
 
   static function extensionOf(script:FluxScript):String
   {
-    return switch (script.language)
-    {
-      case 'Luau': '.luau';
-      case 'Luau clásico': '.luauc';
-      default: '.hx';
-    };
+    #if FLUX_SCRIPTS_ALLOWED
+    return PsychScriptLoader.extensionOf(script.origin) ?? '.hx';
+    #else
+    return '.hx';
+    #end
   }
 
   static function callFunction(fn:Dynamic, args:Array<Dynamic>):Dynamic
@@ -561,6 +615,16 @@ class PsychScriptPreset
   {
     if (onComplete == null || !Reflect.isFunction(onComplete)) return null;
     return function(twn:FlxTween) callFunction(onComplete, [twn]);
+  }
+
+  /**
+   * Un color que puede ser un texto (`'FF0000'`, `'red'`) o un número.
+   */
+  static function colorOf(value:Dynamic, defaultColor:FlxColor):FlxColor
+  {
+    if (value == null) return defaultColor;
+    if (Std.isOfType(value, String)) return PsychLuaUtils.colorFromString(value);
+    return FlxColor.fromInt(Std.int(value));
   }
 
   static function cameraOf(camera:Dynamic):Null<FlxCamera>

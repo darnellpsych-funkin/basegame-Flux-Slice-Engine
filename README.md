@@ -89,10 +89,12 @@ en Psych, y aparece en la lista de mods junto a los de V-Slice. Funciona donde e
   Alt Idle Animation, Screen Shake, Change Character, Change Scroll Speed, Set Property y Play Sound.
 - **Personajes:** `characters/*.json` (también con varias imágenes o atlas de Adobe Animate). Se ubican,
   se dibujan y mueven la cámara como en Psych, así los offsets del mod quedan bien. Los íconos de
-  cualquier tamaño, y el game over con el `gameOverChar` del chart o `bf-dead`.
+  cualquier tamaño, y el game over con el `gameOverChar` del chart o `bf-dead`. Si un personaje del mod
+  usa una imagen de Psych que el juego base no trae (`GF_assets`, `DADDY_DEAREST`...), va el personaje
+  del juego base.
 - **Escenarios:** `stages/*.json` con los objetos de Psych 1.0 (imágenes, animados y cuadrados de color);
   los escenarios de Psych que vienen con el juego (`stage`, `spooky`, `philly`, `limo`, `mall`,
-  `school`, `tank`...) usan los de V-Slice.
+  `school`, `tank`...) usan los de V-Slice. También `camera_speed`.
 - **Semanas:** `weeks/*.json` en el Story Mode y en Freeplay (con `hideFreeplay`), con sus personajes del
   menú, el fondo y las imágenes de las dificultades nuevas.
 - **Barra de vida:** con los colores de los personajes de Psych (`healthbar_colors`).
@@ -122,11 +124,20 @@ de Psych Engine 1.0.4 sobre el juego base:
 - **Nombres de Psych:** `boyfriend`, `dad`, `gf`, `camGame`, `camHUD`, `camOther`, `healthBar`,
   `iconP1`, `scoreTxt`, `defaultCamZoom`, `camZooming`, `songSpeed`, `strumLineNotes`, `playerStrums`,
   `notes`, `unspawnNotes`... y las clases `ClientPrefs`, `PlayState`, `Conductor` y `GameOverSubstate`.
+  También los grupos (`boyfriendGroup`, `dadGroup`, `gfGroup`, `uiGroup`, `noteGroup`), los objetos del
+  JSON del escenario por su nombre y el chart (`PlayState.SONG.notes[curSection]`...).
+- **Cámara:** `triggerEvent('Camera Follow Pos', x, y)`, `isCameraOnForcedPos`, `cameraSpeed`,
+  `moveCameraSection` y `boyfriendCameraOffset` (y los otros dos), como en Psych.
+- **Orden de los objetos:** `getObjectOrder`, `setObjectOrder`, `addBehindGF`... y `game.members` ven
+  una sola lista, como en Psych: el fondo, los personajes (adentro de su grupo) y el HUD.
+- **Atlas de Adobe Animate:** `makeFlxAnimateSprite`, `loadAnimateAtlas`, `addAnimationBySymbol` y
+  `addAnimationBySymbolIndices`.
 - **Notas:** los campos de las notas de Psych (`noteType`, `ignoreNote`, `hitCausesMiss`, `noAnimation`,
   `gfNote`, `animSuffix`, `texture`, `multAlpha`, `hitHealth`, `missHealth`...) se usan al tocar o
   fallar la nota, y las notas siguen a sus flechas como en Psych, así andan los modcharts que mueven las
   flechas.
-- Al reintentar, los scripts se cargan de nuevo (Psych reinicia todo).
+- Al reintentar, los scripts se cargan de nuevo y el HUD, el escenario y los personajes vuelven como
+  estaban (Psych reinicia todo).
 
 ### Scripts Luau (.luau) y Luau clásico (.luauc)
 
@@ -161,9 +172,56 @@ Luau (el Lua de Roblox) viene compilado dentro del juego (en PC y en móvil), co
   LuaJIT, con lo extra de Luau (`task.wait`, `continue`, `+=`...). Las listas llegan como tablas, y `bit`
   y `unpack` funcionan como en LuaJIT. También se pueden cargar con `addLuaScript('scripts/algo.luauc')`.
 
-**Todavía no:** el HScript de Psych (los `.hx` y `runHaxeCode`), diálogos, atlas de Animate desde Lua
-(`makeFlxAnimateSprite`), skins de notas y splashes del mod (salvo la imagen de las notas con `texture`)
-y los archivos sueltos en `mods/` (fuera de la carpeta de un mod).
+### HScript de Psych (.hx) y los demás lenguajes de Flux
+
+Van en los mismos lugares que los `.lua` y reciben las mismas llamadas, pero del lado de HScript, como en
+Psych: `goodNoteHit(note)`, `opponentNoteHit(note)` y las demás reciben la nota. Están en PC y en móvil, y
+no hay que instalar nada: vienen con el código (`source/flux/vendor`).
+
+| Lenguaje | Extensión | De dónde viene | Desde Lua |
+|---|---|---|---|
+| HScript de Psych | `.hx`, `.hscript` | [hscript-iris](https://github.com/crowplexus/hscript-iris) 1.1.3, el de Psych Engine | `runHaxeCode`, `runHaxeFunction`, `addHScript` |
+| FluxScript | `.flux` | [FluxScript](https://github.com/darnellpsych-funkin/FluxScript), con las funciones del Lua de Psych | `runFluxScript` |
+| FluxScript X | `.fluxx` | FluxScript expandido: clases en el script, propiedades, `is`, `cast`... | `runFluxScriptX` |
+| HScript expandido | `.hxs` | [hscript-improved](https://github.com/CodenameCrew/hscript-improved) de Codename Engine | `runHScriptImproved` |
+| SScript | `.ss` | [SScript](https://github.com/ThomasDarkson/SScript) 24 | `runSScript` |
+| hscript-plus | `.hsp` | [hscript-plus](https://github.com/DleanJeans/hscript-plus) | `runHScriptPlus` |
+| RuleScript | `.rhx` | [RuleScript](https://github.com/Kriptel/RuleScript) 0.2.0 | `runRuleScript` |
+| NXScript | `.nx`, `.nxs` | [NXScript](https://github.com/senioritaelizabeth/NxScript) 0.5.8 | `runNXScript` |
+
+```haxe
+// data/mi-cancion/script.hx
+import backend.StageData;
+
+function onCreatePost() {
+    game.boyfriend.alpha = 0.5;
+    var spr = new FlxSprite(100, 100).loadGraphic(Paths.image('luz'));
+    game.addBehindGF(spr);
+    FlxTween.tween(spr, {x: 400}, 1, {onComplete: function(twn) debugPrint('listo')});
+}
+
+function goodNoteHit(note) {
+    if (note.noteType == 'Hurt Note') game.health -= 0.1;
+}
+```
+
+- Tienen lo del HScript de Psych (`game`, `PlayState`, `Paths`, `ClientPrefs`, `Conductor`,
+  `StageData`, `Character`, `FlxColor`, `setVar`/`getVar`, `debugPrint`, `createCallback`...), con los
+  nombres y los argumentos de Psych (`new Character(x, y, 'pico')`, `new FunkinLua(archivo)`...), y lo
+  que se usa sin `game.` (`boyfriend`, `camHUD`, `health`, `add`...). `import` entiende las clases de
+  Psych (`backend.StageData`, `objects.Character`, `states.PlayState`...) y las del juego base.
+- Si una función falla (también en un tween o un timer), se muestra el error con la línea y el juego
+  sigue.
+- **Desde Lua**, además de los `run...`: `addFluxScript`, `removeFluxScript`, `isFluxScriptRunning`,
+  `getRunningFluxScripts`, `callFluxScript`, `runFluxFunction`, `getFluxScriptVar`,
+  `setFluxScriptVar`, `callOnFluxScripts` y `setOnFluxScripts`.
+- Cómo se escribe cada uno está en el
+  [README de Flux Engine](https://github.com/darnellpsych-funkin/FNF-FluxEngine#readme).
+
+**Todavía no:** los lenguajes que Flux hizo de cero (TScript, FScript, EScript, MScript, Visual Script y
+ZS Script), diálogos, crear notas desde un script (`new Note(...)`), skins de notas y splashes del mod
+(salvo la imagen de las notas con `texture`), la barra de tiempo (el juego base no tiene) y los archivos
+sueltos en `mods/` (fuera de la carpeta de un mod).
 
 ## Créditos de Flux Slice
 
@@ -171,12 +229,18 @@ y los archivos sueltos en `mods/` (fuera de la carpeta de un mod).
 - **Psych Engine**: ShadowMario y su equipo (Apache 2.0). Los formatos de sus mods, las posiciones de
   sus escenarios, la cámara y lo que hacen sus eventos y tipos de nota se tomaron de Psych Engine 1.0.4
   para que sus mods se vean y se jueguen igual; el código que los lee es nuevo. Las funciones de sus scripts
-  Lua y lo que trae su HScript (`HScript.preset` y `CustomFlxColor`) están adaptados de su código
-  (`psychlua/`) al juego base, con el aviso en cada archivo.
+  Lua, lo que trae su HScript (`HScript.preset` y `CustomFlxColor`) y las clases que usan los scripts
+  (`StageData`, `Paths`, `BGSprite`...) están adaptados de su código al juego base, con el aviso en cada
+  archivo.
 - **LuaJIT** (Mike Pall, MIT) con **linc_luajit** (superpowers04 y otros, MIT): corren los scripts Lua.
 - **Luau** (Roblox, MIT; `source/flux/vendor/luau`): corre los scripts `.luau` y `.luauc`. Los tipos de
   Roblox (`Color3`, `Vector2`...) son de **luau-roblox** (Scythe Technology, MIT), con cambios anotados en
   `source/flux/vendor/luau-roblox/README.md`.
+- **Los HScript** (`source/flux/vendor`, cada uno con su licencia): **hscript-iris** (crowplexus, MIT),
+  **hscript** (Haxe Foundation, MIT), **RuleScript** (Kriptel, MIT), **NXScript** (Elizabeth "Niz"
+  Barrera, Apache 2.0), **SScript** (ThomasDarkson, Apache 2.0), **hscript-improved** (Codename Crew,
+  sobre el hscript de Nicolas Cannasse, MIT) y **hscript-plus** (Dlean Jeans, MIT). Los cambios para el
+  juego base están marcados con `Flux Slice` o `Flux Engine` en el código.
 
 # Getting Started
 

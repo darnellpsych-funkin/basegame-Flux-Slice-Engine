@@ -1,6 +1,8 @@
 package flux.psych.lua;
 
 #if FEATURE_PSYCH_LUA
+import animate.FlxAnimate;
+import animate.FlxAnimateFrames;
 import flixel.graphics.frames.FlxAtlasFrames;
 import openfl.utils.AssetType;
 
@@ -105,6 +107,53 @@ class PsychLuaPaths
       }
     }
     return parent;
+  }
+
+  /**
+   * La carpeta de un atlas de Animate (`images/<carpeta>/Animation.json`) en un mod o en el juego, o `null`.
+   */
+  public static function animateFolder(key:String):Null<String>
+  {
+    var options:Array<String> = ['assets/images/$key', Paths.animateAtlas(key, 'shared'), key];
+    @:privateAccess var level:Null<String> = Paths.currentLevel;
+    if (level != null && level != '') options.insert(1, Paths.animateAtlas(key, level));
+    for (path in options)
+    {
+      if (Assets.exists('$path/Animation.json', TEXT)) return path;
+    }
+    return null;
+  }
+
+  /**
+   * `Paths.loadAnimateAtlas` de Psych: la carpeta de un atlas de Animate, o una imagen con sus JSON.
+   */
+  public static function loadAnimateAtlas(sprite:FlxAnimate, folderOrImage:String, ?spriteJson:String, ?animationJson:String):Bool
+  {
+    if (sprite == null || folderOrImage == null) return false;
+    var frames:Null<FlxAnimateFrames> = null;
+    var folder:Null<String> = animateFolder(folderOrImage);
+    if (folder != null && spriteJson == null && animationJson == null) frames = FlxAnimateFrames.fromAnimate(folder);
+    else
+    {
+      var spritemap:Null<String> = spriteJson != null ? getTextFromFile(spriteJson) : getTextFromFile('images/$folderOrImage/spritemap1.json');
+      var animation:Null<String> = getTextFromFile(animationJson ?? 'images/$folderOrImage/Animation.json');
+      var picture:String = imageExists(folderOrImage) ? folderOrImage : '$folderOrImage/spritemap1';
+      if (spritemap != null && animation != null && imageExists(picture))
+      {
+        var key:String = '$folderOrImage|$spriteJson|$animationJson';
+        // Los JSON de Adobe Animate empiezan con un BOM.
+        var clean = (text:String) -> text.replace(String.fromCharCode(0xFEFF), '');
+        frames = FlxAnimateFrames.fromAnimate(clean(animation), [{source: image(picture), json: clean(spritemap)}], null, key);
+      }
+    }
+    if (frames == null)
+    {
+      trace(' PSYCH '.bold() + ' No está el atlas de Animate "$folderOrImage".');
+      return false;
+    }
+    sprite.frames = frames;
+    sprite.updateHitbox();
+    return true;
   }
 
   /**

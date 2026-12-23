@@ -18,9 +18,9 @@ import funkin.play.event.SongEvent;
  *
  * Hace lo mismo que `PlayState.triggerEvent` de Psych Engine 1.0.4 (ShadowMario, Apache 2.0) con sus eventos:
  * "Hey!", "Set GF Speed", "Add Camera Zoom", "Play Animation", "Alt Idle Animation", "Screen Shake",
- * "Change Character", "Change Scroll Speed", "Set Property" y "Play Sound". "Camera Follow Pos" se
- * convierte en `FocusCamera` al leer el chart. Los eventos de los escenarios de Psych (Philly Glow...)
- * y los eventos con script (`custom_events/`) todavía no hacen nada.
+ * "Change Character", "Change Scroll Speed", "Set Property", "Play Sound" y "Camera Follow Pos" (los del chart se
+ * convierten en `FocusCamera` al leerlo; acá llegan los que manda un script con `triggerEvent`). Los eventos con
+ * script (`custom_events/`) los hacen los scripts. Los de los escenarios de Psych (Philly Glow...) no hacen nada.
  */
 class PsychEventSongEvent extends SongEvent
 {
@@ -31,9 +31,27 @@ class PsychEventSongEvent extends SongEvent
    */
   var characterCache:Map<String, BaseCharacter> = [];
 
+  static var instance:Null<PsychEventSongEvent> = null;
+
   public function new()
   {
     super(ID, {processOldEvents: false});
+    instance = this;
+  }
+
+  /**
+   * Los personajes ya cargados de un papel (`bf`, `dad` o `gf`), por su id.
+   */
+  public static function loadedCharacters(role:String):Map<String, BaseCharacter>
+  {
+    var result:Map<String, BaseCharacter> = [];
+    if (instance == null) return result;
+    var prefix:String = '${roleType(role)}:';
+    for (key => character in instance.characterCache)
+    {
+      if (key.startsWith(prefix)) result.set(key.substr(prefix.length), character);
+    }
+    return result;
   }
 
   override public function getTitle():String
@@ -136,6 +154,11 @@ class PsychEventSongEvent extends SongEvent
             if (Math.isNaN(intensity)) intensity = 0;
             if (duration > 0 && intensity != 0) cameras[i].shake(intensity, duration);
           }
+
+        case 'Camera Follow Pos':
+          #if FEATURE_PSYCH_LUA
+          flux.psych.lua.PsychPlay.instance?.focus.followPos(value1, value2);
+          #end
 
         case 'Change Character':
           swapCharacter(roleType(value1), value2.trim());
@@ -250,11 +273,13 @@ class PsychEventSongEvent extends SongEvent
       characterCache.set('$type:${current.characterId}', current);
     }
     stage.addCharacter(next, type);
+    // En Psych el personaje nuevo queda con la transparencia del anterior.
+    if (current != null) next.alpha = current.alpha;
     stage.refresh();
     // Psych cambia los colores de la barra de vida con el personaje.
     if (PlayState.instance != null) PsychMods.applyHealthBarColors(PlayState.instance);
     #if FEATURE_PSYCH_LUA
-    flux.psych.lua.PsychPlay.instance?.characterChanged(type == DAD ? 'dad' : (type == GF ? 'gf' : 'bf'), newId);
+    flux.psych.lua.PsychPlay.instance?.characterChanged(type == DAD ? 'dad' : (type == GF ? 'gf' : 'bf'), newId, current);
     #end
   }
 
@@ -266,6 +291,15 @@ class PsychEventSongEvent extends SongEvent
     var game:PlayState = PlayState.instance;
     var value:Dynamic = (rawValue == 'true' || rawValue == 'false') ? (rawValue == 'true') : (Math.isNaN(number) ? rawValue : number);
     var parts:Array<String> = property.split('.');
+    #if FEATURE_PSYCH_LUA
+    if (flux.psych.lua.PsychPlay.instance != null)
+    {
+      // Con scripts: lo mismo que `setProperty` en Lua (también las variables de los scripts).
+      var target:Dynamic = parts.length > 1 ? flux.psych.lua.PsychLuaUtils.getPropertyLoop(parts) : flux.psych.lua.PsychPlay.instance;
+      flux.psych.lua.PsychLuaUtils.setVarInArray(target, parts[parts.length - 1], value);
+      return;
+    }
+    #end
     if (parts.length == 1)
     {
       switch (property)

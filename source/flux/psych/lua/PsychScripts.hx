@@ -15,7 +15,7 @@ import flux.psych.PsychModFileSystem.PsychMod;
  * 5. `custom_events/<evento>.lua` de los eventos del chart.
  * 6. `data/<canción>/*.lua`.
  *
- * En cada lugar valen todas las extensiones de `extensions()` (`.lua`, y con Luau `.luauc` y `.luau`).
+ * En cada lugar valen todas las extensiones de `extensions()` (`.lua`, `.hx`, `.flux`, `.luau`...).
  */
 class PsychScripts
 {
@@ -174,15 +174,18 @@ class PsychScripts
   }
 
   /**
-   * Las extensiones de los scripts que se cargan solos: `.lua`, y con Luau también `.luauc` (el Lua de
-   * Psych en Luau) y `.luau`.
+   * Las extensiones de los scripts que se cargan solos: `.lua`, con Luau también `.luauc` (el Lua de
+   * Psych en Luau), y las de los demás lenguajes (`PsychScriptLoader`).
    */
   public static function extensions():Array<String>
   {
     var result:Array<String> = ['.lua'];
     #if LUAU_ALLOWED
     result.push('.luauc');
-    result.push('.luau');
+    #end
+    #if FLUX_SCRIPTS_ALLOWED
+    for (ext in flux.psych.scripts.PsychScriptLoader.extensions())
+      result.push(ext);
     #end
     return result;
   }

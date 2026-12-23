@@ -389,9 +389,19 @@ class PsychLuaUtils
     var obj:Dynamic = variables.get(tag);
     if (obj == null || !Std.isOfType(obj, FlxBasic)) return;
 
-    PsychPlay.instance?.removeObject(obj);
-    (obj : FlxBasic).destroy();
+    destroyValue(obj);
     variables.remove(tag);
+  }
+
+  /**
+   * Saca un objeto y lo borra. Lo del juego (un objeto del escenario, un personaje, un grupo) solo se saca: al
+   * reintentar la canción vuelve.
+   */
+  public static function destroyValue(obj:FlxBasic):Void
+  {
+    var play:Null<PsychPlay> = PsychPlay.instance;
+    play?.removeObject(obj);
+    if (play == null || !play.isFromGame(obj)) obj.destroy();
   }
 
   public static function cancelTween(tag:String):Void

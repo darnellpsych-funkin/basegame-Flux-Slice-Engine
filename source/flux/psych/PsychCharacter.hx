@@ -44,6 +44,13 @@ class PsychCharacter extends MultiSparrowCharacter
   {
     super.buildSprites();
     // Psych centra el origen en el primer cuadro de la primera imagen (no en el del idle).
+    var known:Null<Array<Int>> = PsychMods.FIRST_FRAMES.get(_data.assetPath.toLowerCase());
+    if (known != null && !Assets.exists('assets/images/${_data.assetPath}.png'))
+    {
+      firstFrameWidth = known[0];
+      firstFrameHeight = known[1];
+      return;
+    }
     var main = Paths.getSparrowAtlas(_data.assetPath);
     if (main != null && main.frames.length > 0)
     {

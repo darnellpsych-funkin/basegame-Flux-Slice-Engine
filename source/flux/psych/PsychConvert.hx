@@ -251,7 +251,10 @@ class PsychConvert
     return {metadata: metadata.serialize(), chart: chartData.serialize()};
   }
 
-  static function songObject(root:Dynamic):Dynamic
+  /**
+   * El chart adentro de un JSON de Psych (los viejos lo tienen en `song`).
+   */
+  public static function songObject(root:Dynamic):Dynamic
   {
     if (root == null) return null;
     var sub:Dynamic = Reflect.field(root, 'song');
@@ -259,7 +262,10 @@ class PsychConvert
     return root;
   }
 
-  static function sectionBeats(section:Dynamic):Float
+  /**
+   * Cuántos tiempos dura una sección.
+   */
+  public static function sectionBeats(section:Dynamic):Float
   {
     if (section == null) return 4;
     var beats:Float = PsychMods.float(section.sectionBeats, Math.NaN);
@@ -406,7 +412,7 @@ class PsychConvert
   /**
    * El escenario de las canciones de Psych que no dicen cuál usan (`StageData.vanillaSongStage`).
    */
-  static function vanillaSongStage(songId:String):String
+  public static function vanillaSongStage(songId:String):String
   {
     return switch (songId)
     {

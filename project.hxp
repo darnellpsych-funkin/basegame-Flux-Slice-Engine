@@ -477,6 +477,23 @@ class Project extends HXProject
   static final FEATURE_PSYCH_LUAU:FeatureFlag = "FEATURE_PSYCH_LUAU";
 
   /**
+   * `-DFEATURE_PSYCH_HSCRIPT`
+   * Flux Slice: if this flag is enabled, Psych Engine mods can use `.hx`/`.hscript` scripts and `runHaxeCode` (Psych's HScript,
+   * with hscript-iris) and `.flux`/`.fluxx` scripts (FluxScript, Flux's own HScript addon).
+   * It also defines `HSCRIPT_ALLOWED` and `FLUXSCRIPT_ALLOWED`, the names the files shared with Flux Engine use.
+   * See `source/flux/scripting/FluxHScript.hx` and `source/flux/psych/scripts`.
+   */
+  static final FEATURE_PSYCH_HSCRIPT:FeatureFlag = "FEATURE_PSYCH_HSCRIPT";
+
+  /**
+   * `-DFEATURE_FLUX_LANGUAGES`
+   * Flux Slice: if this flag is enabled, Psych Engine mods can use the rest of Flux Engine's scripting languages:
+   * `.hxs` (hscript-improved), `.ss` (SScript), `.hsp` (hscript-plus), `.rhx` (RuleScript) and `.nx`/`.nxs` (NXScript).
+   * The interpreters are bundled in `source/flux/vendor`, so there is nothing else to install.
+   */
+  static final FEATURE_FLUX_LANGUAGES:FeatureFlag = "FEATURE_FLUX_LANGUAGES";
+
+  /**
    * `-DFEATURE_SCREENSHOTS`
    * If this flag is enabled, the game will support the screenshots feature.
    */
@@ -892,6 +909,10 @@ class Project extends HXProject
     // Flux Slice: Luau scripts (Luau is compiled into the game with hxcpp, so desktop and mobile).
     FEATURE_PSYCH_LUAU.apply(this, FEATURE_PSYCH_LUA.isEnabled(this) && (isDesktop() || isMobile()));
 
+    // Flux Slice: Psych's HScript, FluxScript and the other languages (all written in Haxe, except SScript's C++ VM).
+    FEATURE_PSYCH_HSCRIPT.apply(this, FEATURE_PSYCH_LUA.isEnabled(this));
+    FEATURE_FLUX_LANGUAGES.apply(this, FEATURE_PSYCH_HSCRIPT.isEnabled(this));
+
     // Video playback should be enabled on desktop, web, and mobile.
     FEATURE_VIDEO_PLAYBACK.apply(this, true);
 
@@ -1043,6 +1064,20 @@ class Project extends HXProject
       setHaxedef("LUAU_ALLOWED");
     }
 
+    // Flux Slice: the same goes for the other languages.
+    if (FEATURE_PSYCH_HSCRIPT.isEnabled(this))
+    {
+      for (name in ["HSCRIPT_ALLOWED", "FLUXSCRIPT_ALLOWED"]) setHaxedef(name);
+    }
+    if (FEATURE_FLUX_LANGUAGES.isEnabled(this))
+    {
+      for (name in ["HSCRIPT_IMPROVED_ALLOWED", "SSCRIPT_ALLOWED", "HSCRIPT_PLUS_ALLOWED", "RULESCRIPT_ALLOWED", "NXSCRIPT_ALLOWED"]) setHaxedef(name);
+    }
+    if (FEATURE_PSYCH_LUAU.isEnabled(this) || FEATURE_PSYCH_HSCRIPT.isEnabled(this) || FEATURE_FLUX_LANGUAGES.isEnabled(this))
+    {
+      setHaxedef("FLUX_SCRIPTS_ALLOWED");
+    }
+
     // Enable stack trace tracking. Good for debugging but has a (minor) performance impact.
     setHaxedef("HXCPP_CHECK_POINTER");
     setHaxedef("HXCPP_STACK_LINE");
@@ -1091,6 +1126,39 @@ class Project extends HXProject
   }
 
   /**
+   * Flux Slice: the script languages bundled in `source/flux/vendor` that have their own packages.
+   * They are part of the source code so there is no library to install (see the LICENSE file of each one).
+   */
+  function configureFluxLanguages()
+  {
+    var vendor:String = Path.join([SOURCE_DIR, 'flux', 'vendor']);
+
+    if (FEATURE_PSYCH_HSCRIPT.isEnabled(this))
+    {
+      this.sources.push(Path.join([vendor, 'iris'])); // hscript-iris 1.1.3 (crowplexus), the HScript of Psych Engine
+      this.sources.push(Path.join([vendor, 'fluxscript', 'src'])); // FluxScript
+    }
+
+    if (FEATURE_FLUX_LANGUAGES.isEnabled(this))
+    {
+      this.sources.push(Path.join([vendor, 'sscript', 'src'])); // SScript 24 (ThomasDarkson)
+      this.sources.push(Path.join([vendor, 'nxscript', 'src'])); // NXScript 0.5.8 (Elizabeth Barrera)
+      this.sources.push(Path.join([vendor, 'hscript'])); // hscript 2.6.0 (Haxe Foundation), used by RuleScript
+      this.sources.push(Path.join([vendor, 'rulescript'])); // RuleScript 0.2.0 (Kriptel)
+
+      // RuleScript extends hscript with these macros (from its extraParams.hxml).
+      addHaxeMacro("addMetadata('@:build(rulescript.macro.ExprMacro.build())', 'hscript.ExprDef')");
+      addHaxeMacro("addMetadata('@:build(rulescript.macro.ExprMacro.buildToken())', 'hscript.Token')");
+      addHaxeMacro("addMetadata('@:build(rulescript.macro.ExprMacro.buildModuleDecl())', 'hscript.ModuleDecl')");
+      addHaxeMacro("addMetadata('@:build(rulescript.macro.ExprMacro.buildParserDefaults())', 'hscript.Parser')");
+      addHaxeMacro("addMetadata('@:build(rulescript.macro.ExprMacro.buildInterpDefaults())', 'hscript.Interp')");
+      addHaxeMacro("addMetadata('@:build(rulescript.macro.ExprMacro.buildToolsDefaults())', 'hscript.Tools')");
+      addHaxeMacro("addMetadata('@:build(rulescript.macro.ExprMacro.buildPrinterDefaults())', 'hscript.Printer')");
+      addHaxeMacro("rulescript.macro.Converter.init()");
+    }
+  }
+
+  /**
    * Set compilation flags which manage dead code elimination.
    */
   function configureIncludeMacros()
@@ -1103,8 +1171,9 @@ class Project extends HXProject
     // This prevents classes that are unused by the base game from being unavailable to HScript.
     addHaxeMacro("include('funkin', true, ['funkin.mobile.*', 'funkin.ui.debug.anim.*', 'funkin.ui.debug.charting.*', 'funkin.ui.debug.stage.*', 'funkin.ui.debug.stageeditor.*', 'funkin.ui.haxeui.*'])");
 
-    // Flux Slice: the code added by Flux Slice (also available to scripts).
-    addHaxeMacro("include('flux')");
+    // Flux Slice: the code added by Flux Slice (also available to scripts). The bundled libraries are only compiled if used.
+    addHaxeMacro("include('flux', true, ['flux.vendor', 'flux.vendor.*'])");
+    configureFluxLanguages();
 
     if (isMobile())
     {

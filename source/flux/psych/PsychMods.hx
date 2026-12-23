@@ -74,6 +74,49 @@ class PsychMods
   ];
 
   /**
+   * Las imágenes de los personajes de Psych Engine que en el juego base no están (son atlas de Animate con otro
+   * nombre): qué personaje del juego base las reemplaza.
+   */
+  public static final BUILTIN_CHARACTER_IMAGES:Map<String, String> = [
+    'characters/boyfriend' => 'bf',
+    'characters/boyfriend_dead' => 'bf',
+    'characters/bfcar' => 'bf-car',
+    'characters/bfchristmas' => 'bf-christmas',
+    'characters/bfpixel' => 'bf-pixel',
+    'characters/bfpixelsdead' => 'bf-pixel',
+    'characters/bfandgf' => 'bf-holding-gf',
+    'characters/bfholdinggf-dead' => 'bf-holding-gf',
+    'characters/gf_assets' => 'gf',
+    'characters/gfcar' => 'gf-car',
+    'characters/gfchristmas' => 'gf-christmas',
+    'characters/gfpixel' => 'gf-pixel',
+    'characters/gftankmen' => 'gf-tankmen',
+    'characters/daddy_dearest' => 'dad',
+    'characters/spooky_kids_assets' => 'spooky',
+    'characters/monster_assets' => 'monster',
+    'characters/monsterchristmas' => 'monster-christmas',
+    'characters/pico_fnf_assetss' => 'pico',
+    'characters/picospeaker' => 'pico-speaker',
+    'characters/mom_assets' => 'mom-car',
+    'characters/momcar' => 'mom-car',
+    'characters/mom_dad_christmas_assets' => 'parents-christmas',
+    'characters/senpai' => 'senpai',
+    'characters/spirit' => 'spirit',
+    'characters/tankmancaptain' => 'tankman',
+  ];
+
+  /**
+   * Las imágenes de Psych que en el juego base están iguales pero con los cuadros en otro orden: el tamaño del primer
+   * cuadro en Psych, que usa para ubicar la cámara y el centro del personaje.
+   */
+  public static final FIRST_FRAMES:Map<String, Array<Int>> = ['characters/boyfriend' => [415, 418], 'characters/bfandgf' => [520, 431]];
+
+  /**
+   * Los nombres que un objeto del escenario no puede tener en Psych (`StageData.reservedNames`).
+   */
+  public static final RESERVED_STAGE_NAMES:Array<String> = ['gf', 'gfGroup', 'dad', 'dadGroup', 'boyfriend', 'boyfriendGroup'];
+
+  /**
    * Los tipos de nota viejos (números en vez de nombres) de Week 7 y Psych 0.1 a 0.3.
    */
   public static final DEFAULT_NOTE_TYPES:Array<String> = ['', 'Alt Animation', 'Hey!', 'Hurt Note', 'GF Sing', 'No Animation'];
@@ -255,6 +298,37 @@ class PsychMods
     }
     var feet:Array<Float> = DEFAULT_FEET.get(role) ?? DEFAULT_FEET.get('bf');
     return [stageFeet[0] - feet[0], stageFeet[1] - feet[1]];
+  }
+
+  /**
+   * Los lugares y las cámaras de Psych de un escenario del juego base, o `null` si Psych no lo tiene.
+   */
+  public static function stageTable(stageId:String):Null<PsychStageBase>
+  {
+    return stages.exists(stageId) ? null : BASE_STAGES.get(stageId);
+  }
+
+  /**
+   * `camera_boyfriend`, `camera_opponent` o `camera_girlfriend` de un escenario, como en Psych (en los que solo
+   * tiene V-Slice, cero).
+   * @param stageCamera Los `cameraOffsets` de ese papel en el escenario de V-Slice.
+   */
+  public static function stageCameraOffset(stageId:Null<String>, role:String, stageCamera:Array<Float>):Array<Float>
+  {
+    if (stageId == null) return [0, 0];
+    if (stages.exists(stageId))
+    {
+      var roleBase:Array<Float> = CAMERA_BASE.get(role) ?? [0, 0];
+      return [stageCamera[0] - roleBase[0], stageCamera[1] - roleBase[1]];
+    }
+    var table:Null<PsychStageBase> = BASE_STAGES.get(stageId);
+    if (table == null) return [0, 0];
+    return switch (role)
+    {
+      case 'dad': table.camDad.copy();
+      case 'gf': table.camGf.copy();
+      default: table.camBf.copy();
+    };
   }
 
   /**
