@@ -230,6 +230,50 @@ function goodNoteHit(note) {
 - Cómo se escribe cada uno está en el
   [README de Flux Engine](https://github.com/darnellpsych-funkin/FNF-FluxEngine#readme).
 
+### 3D con FoxLite
+
+El juego trae [FoxLite](https://github.com/dwdvIl/foxlite) (el motor 3D para HaxeFlixel de dwdvIl): modelos `.glb`, `.gltf` y `.obj`,
+animaciones, luces, sombras, cielo y niebla, en PC y en móvil. No hay que instalar nada.
+
+En Lua (y con los mismos nombres en los demás lenguajes, donde además devuelven el objeto):
+
+```lua
+function onCreate()
+    make3DScene('escena')                                   -- la escena, con su cámara
+    set3DSky('escena', 'cielo')                             -- images/cielo.png (panorámica), o un color: '87CEEB'
+    make3DPlane('piso', 'escena', 30, 30, 'pasto', 8)       -- images/pasto.png, repetida 8 veces
+    make3DModel('casa', 'escena', 'casa', 0, 0, -4, 1.5)    -- models/casa.glb en x, y, z, con su tamaño
+    make3DModel('zorro', 'escena', 'zorro', -2, 0, 0)
+    play3DAnimation('zorro', 'Run', true)
+    make3DSprite('bf3d', 'escena', 'boyfriend', 2, 1.5, 0, 1) -- BF adentro de la escena, de 2 de alto
+    add3DLight('sol', 'escena', 'sun', 'FFFFFF', 0.8, -50, 30, 0, true) -- con sombras
+    set3DCamera('escena', 0, 2, 7, -8)                      -- x, y, z y los ángulos
+    addLuaSprite('escena', false)                           -- atrás de los personajes
+    setProperty('boyfriend.visible', false)                 -- el 2D: queda el de la escena
+end
+
+function onBeatHit()
+    startTween('giro', 'casa', {angleY = curBeat * 90}, 0.3, {ease = 'quadOut'})
+end
+```
+
+- **Medidas:** las del 3D, no píxeles: `y` es para arriba, y la cámara mira para el lado de las `z` negativas. Los ángulos van en grados.
+- **Funciones:** `make3DScene(nombre, ancho, alto)`, `make3DModel(nombre, escena, archivo, x, y, z, tamaño)`,
+  `make3DCube(nombre, escena, ancho, alto, largo, color o imagen, repetir)`,
+  `make3DPlane(nombre, escena, ancho, largo, color o imagen, repetir, 'y')` (`'y'` es un piso; `'z'` y `'x'`, paredes),
+  `make3DSprite(nombre, escena, sprite, alto, x, y, z, con luz)`, `make3DGroup(nombre, escena, x, y, z)`,
+  `add3DLight(nombre, escena, tipo, color, fuerza, x, y, z, sombra)` (`sun`, `point`, `spot` o `area`; en `sun`, los tres números son sus
+  ángulos), `set3DCamera(escena, x, y, z, ánguloX, ánguloY, ánguloZ, fov)`, `set3DCameraTarget(escena, x, y, z)`, `set3DPosition`,
+  `set3DAngle`, `set3DScale`, `set3DColor`, `set3DTexture(objeto, imagen, repetir)`, `set3DAmbient(escena, color)`,
+  `set3DFog(escena, color, desde, hasta)`, `set3DSky(escena, color o imagen)`, `play3DAnimation(objeto, animación, repetir, velocidad, al revés)`,
+  `stop3DAnimation`, `get3DAnimations` y `remove3DObject`.
+- Cada objeto queda como variable con su nombre: sirven `setProperty('casa.x', 3)`, `doTweenX`, `startTween`, `setProperty('casa.visible', false)`...
+  La cámara de la escena es `escena.view` (`setProperty('escena.view.fov', 80)`), y la escena es un sprite (`alpha`, `cameras`, shaders).
+- En un celular, `make3DScene('escena', 640, 360)` dibuja con menos píxeles y anda mejor.
+- **Con las clases de FoxLite** (para todo lo demás): `import foxlite.FoxScene;`, `import foxlite.loaders.FoxGLTFLoader;`... en `.hx`, `.hxs`,
+  `.rhx`, `.nx`, `.flux`..., y en los `.hxc` de los mods de V-Slice (ahí, primero `FoxRenderer.initLibs()`). Los mods de V-Slice que
+  usan FoxLite como dependencia usan el del juego, que va compilado: no hace falta instalarlo aparte.
+
 **Todavía no:** diálogos, crear notas desde un script (`new Note(...)`), skins de notas y splashes del mod
 (salvo la imagen de las notas con `texture`), la barra de tiempo (el juego base no tiene) y los archivos
 sueltos en `mods/` (fuera de la carpeta de un mod).
@@ -258,6 +302,8 @@ sueltos en `mods/` (fuera de la carpeta de un mod).
   Apache 2.0). **Visual Script** (`source/flux/visualscript`) está basado en VisualScriptEngine de Viktor
   Kovacs (MIT), y **ZS Script** (`source/flux/vendor/zsscript`) es el transpilador de ZS Engine de
   SuperHero2010 (Apache 2.0).
+- **FoxLite** (dwdvIl, con ayuda de Kuru-Bot, MIT; `source/flux/vendor/foxlite`): el motor 3D. Los cambios están en su
+  `README.md`; los errores del 3D en este engine se avisan acá, no a FoxLite.
 
 # Getting Started
 
