@@ -203,6 +203,10 @@ class PsychScriptPreset
         return flixel.addons.display.FlxRuntimeShader;
       default:
     }
+    #if FEATURE_FOXLITE
+    var fox:Dynamic = flux.foxlite.FluxFoxLite.resolve(path);
+    if (fox != null) return fox;
+    #end
     // PlayState, Conductor, ClientPrefs, GameOverSubstate (los mismos que getPropertyFromClass en Lua)
     return PsychStatics.resolveClass(path);
   }
@@ -432,6 +436,12 @@ class PsychScriptPreset
       var callback:Dynamic = PsychLuaCallbacks.globals.get(name);
       if (callback != null) script.set(name, callback);
     }
+
+    #if FEATURE_FOXLITE
+    // ---------- 3D (make3DScene, make3DModel, add3DLight...) ----------
+    for (name => func in flux.foxlite.Flux3D.functions())
+      script.set(name, func);
+    #end
 
     // ---------- Sprites y texto ----------
     script.set('makeSprite', function(?x:Float = 0, ?y:Float = 0, ?image:String):FlxSprite {

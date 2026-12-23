@@ -434,6 +434,9 @@ class PsychLuaCallbacks
     PsychLuaDeprecated.register();
     PsychLuaMisc.register();
     PsychLuaScripts.register();
+    #if FEATURE_FOXLITE
+    PsychLua3D.register();
+    #end
   }
 
   /**

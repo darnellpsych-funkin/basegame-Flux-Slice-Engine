@@ -495,6 +495,13 @@ class Project extends HXProject
   static final FEATURE_FLUX_LANGUAGES:FeatureFlag = "FEATURE_FLUX_LANGUAGES";
 
   /**
+   * `-DFEATURE_FOXLITE`
+   * Flux Slice: if this flag is enabled, mod scripts can draw in 3D with FoxLite (dwdvIl, MIT): scenes, cameras, lights and
+   * `.gltf`/`.glb`/`.obj` models. It's bundled in `source/flux/vendor/foxlite`, so there is nothing else to install.
+   */
+  static final FEATURE_FOXLITE:FeatureFlag = "FEATURE_FOXLITE";
+
+  /**
    * `-DFEATURE_SCREENSHOTS`
    * If this flag is enabled, the game will support the screenshots feature.
    */
@@ -914,6 +921,9 @@ class Project extends HXProject
     FEATURE_PSYCH_HSCRIPT.apply(this, FEATURE_PSYCH_LUA.isEnabled(this));
     FEATURE_FLUX_LANGUAGES.apply(this, FEATURE_PSYCH_HSCRIPT.isEnabled(this));
 
+    // Flux Slice: 3D for mod scripts (OpenGL, OpenGL ES and WebGL).
+    FEATURE_FOXLITE.apply(this, FEATURE_POLYMOD_MODS.isEnabled(this));
+
     // Video playback should be enabled on desktop, web, and mobile.
     FEATURE_VIDEO_PLAYBACK.apply(this, true);
 
@@ -1165,6 +1175,22 @@ class Project extends HXProject
   }
 
   /**
+   * Flux Slice: FoxLite, the 3D renderer bundled in `source/flux/vendor/foxlite` (the same things its `include.xml` sets).
+   */
+  function configureFoxLite()
+  {
+    if (!FEATURE_FOXLITE.isEnabled(this)) return;
+
+    this.sources.push(Path.join([SOURCE_DIR, 'flux', 'vendor', 'foxlite', 'src']));
+    setHaxedef("foxlite");
+    setHaxedef("flux_foxlite");
+    setHaxedef("FLUX_FLIXEL_ANIMATE"); // The atlas characters of the base game can stand in a 3D scene.
+    addHaxeMacro("foxlite.macro.HScriptCompatMacro.run()");
+    // Every class, so scripts can use them.
+    addHaxeMacro("include('foxlite', true, ['foxlite.macro'])");
+  }
+
+  /**
    * Set compilation flags which manage dead code elimination.
    */
   function configureIncludeMacros()
@@ -1180,6 +1206,7 @@ class Project extends HXProject
     // Flux Slice: the code added by Flux Slice (also available to scripts). The bundled libraries are only compiled if used.
     addHaxeMacro("include('flux', true, ['flux.vendor', 'flux.vendor.*'])");
     configureFluxLanguages();
+    configureFoxLite();
 
     if (isMobile())
     {

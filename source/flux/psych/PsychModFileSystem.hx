@@ -259,7 +259,14 @@ class PsychModFileSystem extends SysZipFileSystem
   override public function readDirectoryRecursive(path:String):Array<String>
   {
     var files:Array<String> = super.readDirectoryRecursive(path);
-    if (modByPath(path) == null) return files;
+    if (modByPath(path) == null)
+    {
+      #if FEATURE_FOXLITE
+      // FoxLite como mod de V-Slice: ya está en el engine (y así corre mucho más rápido que como script).
+      files = files.filter(file -> !flux.foxlite.FoxShaderFiles.isBuiltIn(file));
+      #end
+      return files;
+    }
     return files.filter(file -> !file.toLowerCase().endsWith('.hx'));
   }
 
