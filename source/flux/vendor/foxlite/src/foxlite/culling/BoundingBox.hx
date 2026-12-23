@@ -4,6 +4,7 @@ import foxlite.math.FoxMathUtil;
 import foxlite.renderer.FoxRenderer;
 import openfl.geom.Vector3D;
 import openfl.geom.Matrix3D;
+#if flux_foxlite using flux.foxlite.FoxCompat; #end // Flux: OpenFL 9.3.3 no trae algunas funciones
 
 class BoundingBox {
 

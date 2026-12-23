@@ -1,16 +1,17 @@
-# FoxLite (en Flux Slice)
+# FoxLite (en los engines de Flux)
 
 [FoxLite](https://github.com/dwdvIl/foxlite) es el motor 3D para HaxeFlixel de **dwdvIl**, con ayuda de Kuru-Bot (licencia MIT, en
 `LICENSE`). Acá está la versión **0.3.0** (commit `46183555`): `src/foxlite` y `shaders/foxlite`. Los shaders van adentro del juego
 (`flux.foxlite.FoxShaderFiles`): no se copian a `assets/`.
 
 Los cambios están marcados con `Flux:` en el código, y son para nuestros engines: si algo del 3D falla acá, el aviso es para
-Flux Slice y no para FoxLite.
+Flux y no para FoxLite.
 
 **Para que use los archivos de los mods**
 - Lee con `flux.foxlite.FoxAssets` en vez de `lime.utils.Assets` (`FoxShader`, `FoxTexture`, `FoxLoaderUtil`, `FoxGLTFLoader`,
   `FoxMTLLoader`), y `FoxRenderer.initLibs` busca los modelos, imágenes y shaders en los mods.
 - `FoxLog.onWarning`: los avisos se ven en la pantalla.
+- Queda lista sola la primera vez que se usa (`FoxRenderer.getContext`): no hace falta llamar a `FoxRenderer.initLibs()`.
 - Lo que es para FoxLite como mod de V-Slice (`#if (funkin && polymod)`) solo se usa con `foxlite_polymod`: acá está compilado.
 - `toString` en `FoxBasic` y `FoxRenderPass`, para que un script `.hxc` pueda heredar de las clases de FoxLite.
 
@@ -32,5 +33,6 @@ Flux Slice y no para FoxLite.
 - `FoxTextureBuffer`: la textura de los huesos se podía quedar sin sus parámetros al cambiar de largo, y el modelo se deformaba.
 - `FoxMaterial`: `uScattering`, `uEmissive` y `uSpecular` siempre se mandan (quedaban los del material anterior), y `copy` copia también
   las listas (cambiar el color de la copia cambiaba el del original).
+- Funciona también con las versiones de Lime y OpenFL de Psych 1.0.4 (`flux.foxlite.FoxCompat`).
 - `FoxMesh.copy` se dibuja (no copiaba `lods`), las sombras con `castShadows = false` no mezclan las mallas, y los giros justos de 90
   grados no dan `NaN`.

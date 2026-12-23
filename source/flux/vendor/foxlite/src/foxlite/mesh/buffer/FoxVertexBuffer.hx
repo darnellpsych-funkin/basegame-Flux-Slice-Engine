@@ -93,7 +93,7 @@ class FoxVertexBuffer {
 
 		stride = components * bytesPerElement;
 		
-		if(ThreadPool.isMainThread())
+		if(flux.foxlite.FoxCompat.isMainThread())
 			_uploadTask();
 		else
 			FoxRenderer.runTaskAtNextDraw(_uploadTask);

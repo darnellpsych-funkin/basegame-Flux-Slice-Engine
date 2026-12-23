@@ -297,7 +297,7 @@ class FoxTexture {
 		}
 		else {
 			// If we're on the main thread, load it async, else lime's own thread pool system clashes with itself (bruh)
-			if(ThreadPool.isMainThread() && !FoxRenderer.forceSyncLoading) {
+			if(flux.foxlite.FoxCompat.isMainThread() && !FoxRenderer.forceSyncLoading) {
 				var future = Assets.loadImage(name, false);
 				future.onComplete(onImageLoaded);
 				future.onError(onImageError);
@@ -390,7 +390,7 @@ class FoxTexture {
 		}
 		else {
 			// If we're on the main thread, load it async, else lime's own thread pool system clashes with itself (bruh)
-			if(ThreadPool.isMainThread() && !FoxRenderer.forceSyncLoading) {
+			if(flux.foxlite.FoxCompat.isMainThread() && !FoxRenderer.forceSyncLoading) {
 				var future = Assets.loadBytes(name);
 				future.onComplete(onBytesLoaded);
 				future.onError(onBytesError);
