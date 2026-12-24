@@ -3,7 +3,6 @@ package flux.scripting;
 #if LUAJ_ALLOWED
 import flux.FluxFiles;
 import flux.luaj.LuaJChart;
-import flux.luaj.LuaJOverlay;
 import flux.psych.lua.PsychLua.PsychLuaCallbacks;
 import flux.psych.lua.PsychLua;
 import flux.psych.lua.PsychLuaUtils;
@@ -19,7 +18,7 @@ class FluxLuaJHooks
 	public static function init():Void
 		PsychScriptPreset.init();
 
-	/** En las canciones con scripts, el texto de debug de Psych; en los demás lugares, LuaJOverlay. */
+	/** En las canciones con scripts, el texto de debug de Psych; en los demás lugares, FluxScriptOverlay. */
 	public static function showText(script:FluxLuaJ, text:String, color:flixel.util.FlxColor):Void
 	{
 		var game:Null<PsychPlay> = PsychPlay.instance;
@@ -29,7 +28,7 @@ class FluxLuaJHooks
 			return;
 		}
 		trace(' LUAJ '.bold() + ' $text');
-		LuaJOverlay.show(text, color);
+		FluxScriptOverlay.show(text, color);
 	}
 
 	/** Los mensajes salen en español si la computadora está en español. */
@@ -47,7 +46,7 @@ class FluxLuaJHooks
 	{
 		var found:Null<String> = FluxHxsPreset.findFile(path);
 		if (found == null)
-			found = flux.luaj.LuaJMods.findFile(path);
+			found = FluxModScripts.findFile(path);
 		return found != null && !FluxFiles.isDirectory(found) ? found : null;
 	}
 

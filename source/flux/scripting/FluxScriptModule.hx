@@ -1,18 +1,18 @@
-package flux.luaj;
+package flux.scripting;
 
-#if LUAJ_ALLOWED
+#if (FEATURE_PSYCH_LUA && FLUX_SCRIPTS_ALLOWED)
 import flixel.FlxG;
 import flixel.FlxState;
 import flux.FluxFiles;
 import flux.psych.lua.PsychLuaUtils;
 import flux.psych.lua.PsychPlay;
-import flux.scripting.FluxLuaJScript;
 import funkin.modding.events.ScriptEvent;
 import funkin.modding.module.Module;
 
 /**
- * Flux Slice: el módulo que lleva lo que pasa en el juego a los scripts de LuaJ que no son de una canción:
- * los globales (`.luajg`, `.luajgx` y `scripts/global/`) y los de los menús (`states/<Menú>.luaj`).
+ * Flux Slice: el módulo que lleva lo que pasa en el juego a los scripts de LuaJ y de GDScript que no son de una
+ * canción: los globales (`.luajg`, `.luajgx`, `.gdg` y `scripts/global/`) y los de los menús (`states/<Menú>.luaj`,
+ * `states/<Menú>.gd`).
  *
  * Reciben lo mismo que en Flux Engine: `onCreate`, `onUpdate(elapsed)`, `onBeatHit(beat)`, `onStepHit(step)`,
  * `onFocus`, `onFocusLost` y `onDestroy`. Los globales además `onStateCreate(menú)`, `onStateCreatePost(menú)`,
@@ -20,18 +20,28 @@ import funkin.modding.module.Module;
  * Los demás eventos del juego base llegan con el nombre que tienen en los módulos `.hxc` y con su evento
  * (`onSubStateOpenEnd(event)`, `onNoteHit(event)`...).
  */
-class LuaJScriptModule extends Module
+class FluxScriptModule extends Module
 {
-  public static final ID:String = 'flux-luaj-scripts';
+  public static final ID:String = 'flux-scripts';
 
-  public static var instance(default, null):Null<LuaJScriptModule> = null;
+  public static var instance(default, null):Null<FluxScriptModule> = null;
 
-  var globals:Array<FluxLuaJScript> = [];
+  /**
+   * El script que se está creando es global.
+   */
+  public static var creatingGlobal(default, null):Bool = false;
+
+  /**
+   * Los objetos con nombre de los scripts globales: siguen estando al reintentar la canción.
+   */
+  public static final globalObjects:Map<String, Dynamic> = new Map<String, Dynamic>();
+
+  var globals:Array<FluxScript> = [];
 
   /**
    * Los scripts de los menús abiertos: del estado y del substate (el freeplay y la pausa son substates).
    */
-  var menus:Map<FlxState, Array<FluxLuaJScript>> = [];
+  var menus:Map<FlxState, Array<FluxScript>> = [];
 
   var lastBeat:Int = 0;
   var lastStep:Int = 0;
@@ -124,30 +134,51 @@ class LuaJScriptModule extends Module
 
   // ----- Cargar y cerrar -----
 
-  function create(path:String, ?owner:FlxState):Null<FluxLuaJScript>
+  function create(path:String, ?owner:FlxState):Null<FluxScript>
   {
     var code:Null<String> = FluxFiles.getContent(path);
     if (code == null) return null;
-    // (Con `new`, Haxe tipa los menús del juego antes de tiempo y no compila.)
-    var script:FluxLuaJScript = Type.createInstance(FluxLuaJScript, [path, code]);
-    script.modFolder = LuaJMods.modOf(path);
-    if (owner != null) script.setParentInstance(owner);
-    if (!script.execute())
+    creatingGlobal = owner == null;
+    var script:Null<FluxScript> = make(path, code);
+    var ok:Bool = false;
+    if (script != null)
     {
-      script.destroy();
-      return null;
+      script.modFolder = FluxModScripts.modOf(path);
+      if (owner != null) script.setParentInstance(owner);
+      ok = script.execute();
+      if (!ok) script.destroy();
     }
-    trace(' LUAJ '.bold() + ' Script cargado: $path');
+    creatingGlobal = false;
+    if (!ok) return null;
+    trace(' FLUX '.bold() + ' Script cargado (${script.language}): $path');
     return script;
+  }
+
+  /**
+   * El script de ese archivo, o `null` si no se corre solo (un `.gd` con `class_name` es una clase para otros).
+   */
+  static function make(path:String, code:String):Null<FluxScript>
+  {
+    // (Con `new` o con sus funciones, Haxe tipa los menús del juego antes de tiempo y no compila.)
+    #if GDSCRIPT_ALLOWED
+    var lower:String = path.toLowerCase();
+    if (lower.endsWith('.gd') || lower.endsWith('.gdg'))
+      return flux.langs.gdscript.GdParser.classNameOf(code) != null ? null : Type.createInstance(FluxGDScript, [path, code]);
+    #end
+    #if LUAJ_ALLOWED
+    return Type.createInstance(FluxLuaJScript, [path, code]);
+    #else
+    return null;
+    #end
   }
 
   function loadGlobals():Void
   {
     destroyList(globals);
     globals = [];
-    for (path in LuaJMods.globalScripts())
+    for (path in FluxModScripts.globalScripts())
     {
-      var script:Null<FluxLuaJScript> = create(path);
+      var script:Null<FluxScript> = create(path);
       if (script == null) continue;
       globals.push(script);
       script.call('onCreate');
@@ -159,10 +190,10 @@ class LuaJScriptModule extends Module
     // Las canciones tienen sus propios scripts.
     if (state == null || Std.isOfType(state, funkin.play.PlayState)) return;
     var name:String = Type.getClassName(Type.getClass(state)).split('.').pop();
-    var scripts:Array<FluxLuaJScript> = [];
-    for (path in LuaJMods.menuScripts(name))
+    var scripts:Array<FluxScript> = [];
+    for (path in FluxModScripts.menuScripts(name))
     {
-      var script:Null<FluxLuaJScript> = create(path, state);
+      var script:Null<FluxScript> = create(path, state);
       if (script != null) scripts.push(script);
     }
     if (scripts.length == 0) return;
@@ -172,7 +203,7 @@ class LuaJScriptModule extends Module
 
   function closeMenu(state:Null<FlxState>):Void
   {
-    var scripts:Null<Array<FluxLuaJScript>> = state == null ? null : menus.get(state);
+    var scripts:Null<Array<FluxScript>> = state == null ? null : menus.get(state);
     if (scripts == null) return;
     menus.remove(state);
     destroyList(scripts);
@@ -184,7 +215,7 @@ class LuaJScriptModule extends Module
       closeMenu(state);
   }
 
-  function destroyList(scripts:Array<FluxLuaJScript>):Void
+  function destroyList(scripts:Array<FluxScript>):Void
   {
     for (script in scripts)
     {
@@ -228,7 +259,7 @@ class LuaJScriptModule extends Module
 
   // ----- Llamadas -----
 
-  static function callList(scripts:Null<Array<FluxLuaJScript>>, name:String, args:Array<Dynamic>):Void
+  static function callList(scripts:Null<Array<FluxScript>>, name:String, args:Array<Dynamic>):Void
   {
     if (scripts == null) return;
     for (script in scripts.copy())
@@ -260,21 +291,36 @@ class LuaJScriptModule extends Module
   }
 
   /**
-   * Una llamada de la canción (`goodNoteHit`, `onSongStart`...), con los argumentos de Lua. Devuelve lo que
-   * devolvió el script, o `current` si ninguno cambió nada.
+   * Si recibe lo mismo que los scripts de Lua (`goodNoteHit(número, dirección...)`); los demás, lo del HScript de
+   * Psych (`goodNoteHit(nota)`).
    */
-  public static function callFromSong(name:String, args:Array<Dynamic>, ignoreStops:Bool, exclusions:Array<String>, excludeValues:Array<Dynamic>,
-      current:Dynamic):Dynamic
+  static function isLua(script:FluxScript):Bool
+  {
+    #if LUAJ_ALLOWED
+    return Std.isOfType(script, FluxLuaJScript);
+    #else
+    return false;
+    #end
+  }
+
+  /**
+   * Una llamada de la canción (`goodNoteHit`, `onSongStart`...). Devuelve lo que devolvió el script, o `current` si
+   * ninguno cambió nada.
+   * @param lua Si es la de los scripts de Lua o la de los demás (cambian los argumentos).
+   */
+  public static function callFromSong(lua:Bool, name:String, args:Array<Dynamic>, ignoreStops:Bool, exclusions:Array<String>,
+      excludeValues:Array<Dynamic>, current:Dynamic):Dynamic
   {
     if (!hasGlobals() || OWN_CALLBACKS.contains(name)) return current;
-    if (!ignoreStops && (current == PsychLuaUtils.Function_StopLua || current == PsychLuaUtils.Function_StopAll)) return current;
+    var stop:Dynamic = lua ? PsychLuaUtils.Function_StopLua : PsychLuaUtils.Function_StopHScript;
+    if (!ignoreStops && (current == stop || current == PsychLuaUtils.Function_StopAll)) return current;
     for (script in instance.globals.copy())
     {
-      if (!script.active || exclusions.contains(script.origin)) continue;
+      if (!script.active || isLua(script) != lua || exclusions.contains(script.origin)) continue;
       var value:Dynamic = script.call(name, args);
       if (value == null || excludeValues.contains(value)) continue;
       current = value;
-      if (!ignoreStops && (value == PsychLuaUtils.Function_StopLua || value == PsychLuaUtils.Function_StopAll)) break;
+      if (!ignoreStops && (value == stop || value == PsychLuaUtils.Function_StopAll)) break;
     }
     return current;
   }
@@ -282,12 +328,12 @@ class LuaJScriptModule extends Module
   /**
    * Una variable de la canción (`curBeat`, `score`...).
    */
-  public static function setFromSong(name:String, value:Dynamic, exclusions:Array<String>):Void
+  public static function setFromSong(lua:Bool, name:String, value:Dynamic, exclusions:Array<String>):Void
   {
     if (!hasGlobals()) return;
     for (script in instance.globals)
     {
-      if (script.active && !exclusions.contains(script.origin)) script.set(name, value);
+      if (script.active && isLua(script) == lua && !exclusions.contains(script.origin)) script.set(name, value);
     }
   }
 }

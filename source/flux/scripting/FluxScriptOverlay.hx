@@ -1,16 +1,16 @@
-package flux.luaj;
+package flux.scripting;
 
-#if LUAJ_ALLOWED
+#if FLUX_SCRIPTS_ALLOWED
 import flixel.FlxG;
 import flixel.util.FlxColor;
 import openfl.text.TextField;
 import openfl.text.TextFormat;
 
 /**
- * Flux Slice: los textos de los scripts de LuaJ (`print` y los errores) en los menús, arriba de todo. En las
- * canciones salen en el texto de debug de `PsychPlay`.
+ * Flux Slice: los textos de los scripts (`print` y los errores) en los menús, arriba de todo. En las canciones
+ * salen en el texto de debug de `PsychPlay`.
  */
-class LuaJOverlay
+class FluxScriptOverlay
 {
   static inline var SECONDS:Float = 6;
   static inline var MAX_LINES:Int = 12;

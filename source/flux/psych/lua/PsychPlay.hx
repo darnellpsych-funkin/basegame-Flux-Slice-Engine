@@ -152,8 +152,8 @@ class PsychPlay
 
     var play:PsychPlay = new PsychPlay(state);
     var scripts:Array<String> = play.findScripts();
-    // Los globales de LuaJ (`.luajg`) también usan las llamadas de Psych.
-    var globals:Bool = #if LUAJ_ALLOWED flux.luaj.LuaJScriptModule.hasGlobals() #else false #end;
+    // Los globales (`.luajg`, `.gdg`) también usan las llamadas de Psych.
+    var globals:Bool = #if FLUX_SCRIPTS_ALLOWED flux.scripting.FluxScriptModule.hasGlobals() #else false #end;
     if (scripts.length == 0 && !globals) return;
 
     instance = play;
@@ -523,9 +523,17 @@ class PsychPlay
     pendingReload = false;
     callOnScripts('onDestroy');
     stopScripts();
+    var kept:Map<String, Dynamic> = new Map<String, Dynamic>();
     for (key => value in variables)
     {
       if (value == null) continue;
+      #if FLUX_SCRIPTS_ALLOWED
+      if (flux.scripting.FluxScriptModule.globalObjects.get(key) == value)
+      {
+        kept.set(key, value);
+        continue;
+      }
+      #end
       if (Std.isOfType(value, FlxCamera))
       {
         // Las cámaras que agregó un script se sacan (Psych las pierde al reiniciar el estado).
@@ -538,6 +546,8 @@ class PsychPlay
       }
     }
     clearVariables();
+    for (key => value in kept)
+      variables.set(key, value);
     PsychFields.reset();
     restoreStage();
     startedCountdown = false;
@@ -924,9 +934,9 @@ class PsychPlay
       luaArray.remove(script);
       script.stop();
     }
-    #if LUAJ_ALLOWED
+    #if FLUX_SCRIPTS_ALLOWED
     // Los globales de LuaJ (`.luajg`) reciben las llamadas de la canción como los `.lua`.
-    returnVal = flux.luaj.LuaJScriptModule.callFromSong(funcToCall, args, ignoreStops, exclusions, excludeValues, returnVal);
+    returnVal = flux.scripting.FluxScriptModule.callFromSong(true, funcToCall, args, ignoreStops, exclusions, excludeValues, returnVal);
     #end
     return returnVal;
   }
@@ -934,7 +944,6 @@ class PsychPlay
   public function callOnHScript(funcToCall:String, ?args:Array<Dynamic>, ignoreStops:Bool = false, ?exclusions:Array<String>, ?excludeValues:Array<Dynamic>):Dynamic
   {
     var returnVal:Dynamic = PsychLuaUtils.Function_Continue;
-    if (hscriptArray.length == 0) return returnVal;
     if (args == null || !Std.isOfType(args, Array)) args = [];
     if (exclusions == null || !Std.isOfType(exclusions, Array)) exclusions = [];
     if (excludeValues == null || !Std.isOfType(excludeValues, Array)) excludeValues = [];
@@ -968,6 +977,10 @@ class PsychPlay
 
     for (script in closedScripts)
       hscriptArray.remove(script);
+    #if FLUX_SCRIPTS_ALLOWED
+    // Los globales que no son de Lua (`.gdg`).
+    returnVal = flux.scripting.FluxScriptModule.callFromSong(false, funcToCall, count ?? args, ignoreStops, exclusions, excludeValues, returnVal);
+    #end
     return returnVal;
   }
 
@@ -999,20 +1012,22 @@ class PsychPlay
       if (exclusions.contains(script.scriptName)) continue;
       script.set(variable, arg);
     }
-    #if LUAJ_ALLOWED
-    flux.luaj.LuaJScriptModule.setFromSong(variable, arg, exclusions);
+    #if FLUX_SCRIPTS_ALLOWED
+    flux.scripting.FluxScriptModule.setFromSong(true, variable, arg, exclusions);
     #end
   }
 
   public function setOnHScript(variable:String, arg:Dynamic, ?exclusions:Array<String>):Void
   {
-    if (hscriptArray.length == 0) return;
     if (exclusions == null || !Std.isOfType(exclusions, Array)) exclusions = [];
     for (script in hscriptArray)
     {
       if (script == null || !script.active || exclusions.contains(script.origin)) continue;
       script.set(variable, arg);
     }
+    #if FLUX_SCRIPTS_ALLOWED
+    flux.scripting.FluxScriptModule.setFromSong(false, variable, arg, exclusions);
+    #end
   }
 
   /**

@@ -22,13 +22,13 @@ class PsychScriptModule extends Module
   }
 
   /**
-   * Los módulos de Flux Slice: este y el de los scripts de LuaJ globales y de los menús.
+   * Los módulos de Flux Slice: este y el de los scripts globales y de los menús.
    */
   public static function create():Array<Module>
   {
     var modules:Array<Module> = [new PsychScriptModule()];
-    #if LUAJ_ALLOWED
-    modules.push(new flux.luaj.LuaJScriptModule());
+    #if FLUX_SCRIPTS_ALLOWED
+    modules.push(new flux.scripting.FluxScriptModule());
     #end
     return modules;
   }

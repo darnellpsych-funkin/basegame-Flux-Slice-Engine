@@ -1,11 +1,11 @@
-package flux.luaj;
+package flux.scripting;
 
-#if LUAJ_ALLOWED
+#if (FEATURE_PSYCH_LUA && FLUX_SCRIPTS_ALLOWED)
 import flux.FluxFiles;
 import flux.psych.PsychModFileSystem;
 
 /**
- * Flux Slice: dónde están los scripts de LuaJ de los mods.
+ * Flux Slice: dónde están los scripts de LuaJ (`.luaj`) y de GDScript (`.gd`) de los mods.
  *
  * En los mods normales (los de V-Slice) van al lado de lo que ya usa el juego base:
  * - `scripts/*.luaj`: en todas las canciones.
@@ -13,13 +13,19 @@ import flux.psych.PsychModFileSystem;
  * - `data/stages/<escenario>.luaj` y `data/characters/<personaje>.luaj`: cuando se usan.
  *
  * Los de los mods de Psych Engine van donde los `.lua` (`PsychScripts`). En los dos:
- * - `scripts/*.luajg`, `scripts/*.luajgx` y `scripts/global/`: globales, corren en todo el juego.
+ * - `scripts/*.luajg`, `scripts/*.luajgx`, `scripts/*.gdg` y `scripts/global/`: globales, corren en todo el juego.
  * - `states/<Menú>.luaj`: mientras ese menú está abierto.
  */
-class LuaJMods
+class FluxModScripts
 {
-  static final EXTENSIONS:Array<String> = ['.luaj', '.luajx', '.luajxx'];
-  static final GLOBAL_EXTENSIONS:Array<String> = ['.luajg', '.luajgx'];
+  static final EXTENSIONS:Array<String> = [
+    #if LUAJ_ALLOWED '.luaj', '.luajx', '.luajxx', #end
+    #if GDSCRIPT_ALLOWED '.gd' #end
+  ];
+  static final GLOBAL_EXTENSIONS:Array<String> = [
+    #if LUAJ_ALLOWED '.luajg', '.luajgx', #end
+    #if GDSCRIPT_ALLOWED '.gdg' #end
+  ];
 
   /**
    * Las carpetas de los mods activos; sin los de Psych si `psych` es `false`.

@@ -489,7 +489,7 @@ class Project extends HXProject
    * `-DFEATURE_FLUX_LANGUAGES`
    * Flux Slice: if this flag is enabled, Psych Engine mods can use the rest of Flux Engine's scripting languages:
    * `.hxs` (hscript-improved), `.ss` (SScript), `.hsp` (hscript-plus), `.rhx` (RuleScript), `.nx`/`.nxs` (NXScript),
-   * `.tscript`/`.tss` (TScript), `.fss` (FScript), `.escript` (EScript), `.mscript` (MScript), `.vscript` (Visual Script) and
+   * `.tscript`/`.tss` (TScript), `.fss` (FScript), `.escript` (EScript), `.mscript` (MScript), `.gd` (GDScript), `.vscript` (Visual Script) and
    * `.zs` (ZS Script). The interpreters are bundled in `source/flux/vendor` and `source/flux/langs`, so there is nothing else to install.
    */
   static final FEATURE_FLUX_LANGUAGES:FeatureFlag = "FEATURE_FLUX_LANGUAGES";
@@ -1095,7 +1095,7 @@ class Project extends HXProject
     {
       for (name in [
         "HSCRIPT_IMPROVED_ALLOWED", "SSCRIPT_ALLOWED", "HSCRIPT_PLUS_ALLOWED", "RULESCRIPT_ALLOWED", "NXSCRIPT_ALLOWED", "TSCRIPT_ALLOWED",
-        "FSCRIPT_ALLOWED", "ESCRIPT_ALLOWED", "MSCRIPT_ALLOWED", "VISUALSCRIPT_ALLOWED", "FLUX_ZS"
+        "FSCRIPT_ALLOWED", "ESCRIPT_ALLOWED", "MSCRIPT_ALLOWED", "GDSCRIPT_ALLOWED", "VISUALSCRIPT_ALLOWED", "FLUX_ZS"
       ])
         setHaxedef(name);
     }

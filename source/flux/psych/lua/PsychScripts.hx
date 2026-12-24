@@ -259,9 +259,9 @@ class PsychScripts
     for (type in noteTypes) pushNamed('custom_notetypes/$type');
     for (event in events) pushNamed('custom_events/$event');
     for (path in scriptFilesIn('data/$songId')) push(path);
-    #if LUAJ_ALLOWED
-    // Los `.luaj` de los mods normales (los de V-Slice).
-    for (path in flux.luaj.LuaJMods.songScripts(songId, stageNames, characters, noteTypes, events)) push(path);
+    #if FLUX_SCRIPTS_ALLOWED
+    // Los `.luaj` y los `.gd` de los mods normales (los de V-Slice).
+    for (path in flux.scripting.FluxModScripts.songScripts(songId, stageNames, characters, noteTypes, events)) push(path);
     #end
     return result;
   }
@@ -271,7 +271,7 @@ class PsychScripts
    */
   public static function hasAnyMod():Bool
   {
-    #if LUAJ_ALLOWED
+    #if FLUX_SCRIPTS_ALLOWED
     return PsychModFileSystem.activeDirs.length > 0;
     #else
     return songMod != null || globalMods.length > 0;
