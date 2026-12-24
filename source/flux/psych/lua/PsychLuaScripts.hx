@@ -16,7 +16,7 @@ import flux.scripting.FluxScript;
  *   `runHaxeFunction`, `addHaxeLibrary`, `addHScript` y `removeHScript`.
  * - Las de Flux Engine: `runFluxScript`, `runFluxScriptX`, `runLuau`, `runHScriptImproved`, `runSScript`,
  *   `runHScriptPlus`, `runRuleScript`, `runNXScript`, `runTScript`, `runTScriptClassic`, `runFScript`,
- *   `runEScript`, `runMScript`, `runFluxFunction`, `addFluxScript`, `removeFluxScript`,
+ *   `runEScript`, `runMScript`, `runGDScript`, `runFluxFunction`, `addFluxScript`, `removeFluxScript`,
  *   `isFluxScriptRunning`, `getRunningFluxScripts`, `callFluxScript`, `getFluxScriptVar`,
  *   `setFluxScriptVar`, `callOnFluxScripts` y `setOnFluxScripts`.
  *
@@ -235,6 +235,7 @@ class PsychLuaScripts
     {func: 'runFScript', ext: '.fss', names: ['fscript', 'fss']},
     {func: 'runEScript', ext: '.escript', names: ['escript', 'es']},
     {func: 'runMScript', ext: '.mscript', names: ['mscript', 'ms']},
+    {func: 'runGDScript', ext: '.gd', names: ['gdscript', 'gd', 'godot', 'godotscript']},
     {func: 'runHaxeCode', ext: '.hx', names: ['hscript', 'haxe', 'hx']},
   ];
 

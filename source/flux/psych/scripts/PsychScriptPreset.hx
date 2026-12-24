@@ -85,7 +85,10 @@ class PsychScriptPreset
       var game:Null<PsychPlay> = PsychPlay.instance;
       if (game != null) game.addTextToDebug(text, FlxColor.WHITE);
       else
+      {
         trace(' PSYCH '.bold() + ' [${script.language}] $text');
+        flux.scripting.FluxScriptOverlay.show(text, FlxColor.WHITE);
+      }
     };
     #end
 
@@ -105,9 +108,15 @@ class PsychScriptPreset
   {
     var text:String = '[${script.language}] ${script.origin}: $message';
     var game:Null<PsychPlay> = PsychPlay.instance;
-    if (game != null) game.addTextToDebug(text, color);
-    else
-      trace(' PSYCH '.bold() + ' $text');
+    if (game != null)
+    {
+      game.addTextToDebug(text, color);
+      return;
+    }
+    trace(' PSYCH '.bold() + ' $text');
+    #if FLUX_SCRIPTS_ALLOWED
+    flux.scripting.FluxScriptOverlay.show(text, color);
+    #end
   }
 
   /**
@@ -676,13 +685,18 @@ class PsychScriptPreset
     if (target == null) return null;
     if (Std.isOfType(target, FlxState)) return target;
     var name:String = Std.string(target);
+    // Los de un mod (un `.hxc` que extiende MusicBeatState).
+    var scripted:String = 'funkin.ui.ScriptedMusicBeatState';
+    var names:Null<Array<String>> = callStatic(scripted, 'listScriptClasses', []);
+    if (names != null && names.contains(name)) return callStatic(scripted, 'scriptInit', [name]);
+    // El freeplay es un substate del menú principal.
+    if (name.split('.').pop() == 'FreeplayState') return callStatic('funkin.ui.freeplay.FreeplayState', 'build', [null, null]);
     var cls:Dynamic = Type.resolveClass(name);
     if (cls == null)
     {
       cls = switch (name.split('.').pop())
       {
         case 'MainMenuState': funkin.ui.mainmenu.MainMenuState;
-        case 'FreeplayState': funkin.ui.freeplay.FreeplayState;
         case 'StoryMenuState': funkin.ui.story.StoryMenuState;
         case 'TitleState': funkin.ui.title.TitleState;
         case 'OptionsState': funkin.ui.options.OptionsState;
@@ -692,6 +706,17 @@ class PsychScriptPreset
     if (cls == null) return null;
     var state:Dynamic = Type.createInstance(cls, []);
     return Std.isOfType(state, FlxState) ? state : null;
+  }
+
+  /**
+   * Una función de un menú del juego. (Si se escribe directo, Haxe compila los menús antes de que los macros de Polymod
+   * armen las clases que usan, y falla.)
+   */
+  static function callStatic(className:String, name:String, args:Array<Dynamic>):Dynamic
+  {
+    var cls:Dynamic = Type.resolveClass(className);
+    var func:Dynamic = cls == null ? null : Reflect.field(cls, name);
+    return func == null ? null : Reflect.callMethod(cls, func, args);
   }
 
   static function countdown():Dynamic

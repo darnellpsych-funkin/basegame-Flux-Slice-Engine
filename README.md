@@ -195,6 +195,7 @@ no hay que instalar nada: vienen con el código (`source/flux/vendor` y `source/
 | FScript | `.fss` | [FScript](https://github.com/FScriptLang/FScript) de Magnus Opera (tipo F#), hecho de cero en Haxe | `runFScript` |
 | EScript | `.escript` | [EScript](https://github.com/EScript/EScript) de Claudius Jähn, hecho de cero en Haxe | `runEScript` |
 | MScript | `.mscript` | [mscript](https://github.com/chrisrink10/mscript) de Chris Rink, hecho de cero en Haxe | `runMScript` |
+| GDScript | `.gd` | El lenguaje de [Godot Engine](https://godotengine.org), hecho de cero en Haxe. También en los mods de V-Slice y en los menús (ver [GDScript](#gdscript-gd-y-gdg)) | `runGDScript` |
 | Visual Script | `.vscript` | Nodos conectados en el editor de Flux Engine, basado en [VisualScriptEngine](https://github.com/kovacsv/VisualScriptEngine) de Viktor Kovacs | |
 | ZS Script | `.zs` | El de [ZS Engine](https://github.com/SuperHero2010/FNF-ZSEngine): pasa a Lua y es un script de Lua más (`addLuaScript`...) | |
 
@@ -332,6 +333,50 @@ En los mods de Psych van donde van los `.lua`; los globales y los de `states/` s
 
 Todo el lenguaje está en [su README](https://github.com/darnellpsych-funkin/luaj#readme), con ejemplos.
 
+## GDScript (.gd y .gdg)
+
+Los `.gd` son scripts en GDScript, el lenguaje de [Godot Engine](https://godotengine.org), con un intérprete
+propio hecho en Haxe que sigue Godot 4 (`source/flux/langs/gdscript`; en PC y en móvil). No corre juegos ni
+escenas de Godot (`.tscn`): son scripts para FNF, con los objetos del juego y las funciones de Psych directo.
+
+```gdscript
+# mods/MiMod/scripts/cartel.gd
+extends Node
+
+@onready var cartel := Label.new()
+
+func _ready():
+	cartel.text = "¡Hola!"
+	cartel.position = Vector2(400, 200)
+	add_child(cartel)
+	await until_beat(16)
+	create_tween().tween_property(cartel, "position:y", 500, 1.0)
+
+func _on_beat_hit(beat):
+	boyfriend.scale = Vector2(1.1, 1.1) if beat % 2 == 0 else Vector2.ONE
+
+func _good_note_hit(nota):
+	print("nota ", nota.noteData)
+```
+
+- **Dónde van:** en los mods de V-Slice, como los `.luaj`: `scripts/*.gd` (todas las canciones),
+  `data/songs/<canción>/`, `data/stages/<escenario>.gd` y `data/characters/<personaje>.gd`. En los de Psych,
+  donde los `.lua`. En los dos: `states/<Menú>.gd` (`MainMenuState`, `FreeplayState`...) y los globales,
+  `scripts/*.gdg` y `scripts/global/`.
+- **Nodos** hechos con los de Flixel: `Sprite2D`, `AnimatedSprite2D`, `Label`, `ColorRect`, `TextureRect`,
+  `Node2D`, `CanvasLayer` (1 es el HUD), `Timer`, `AudioStreamPlayer`, y `create_tween()`. `position`,
+  `modulate`, `flip_h`, `add_child`... funcionan en cualquier objeto del juego. Con `z_index = -1` un nodo va
+  atrás de los personajes.
+- **Eventos:** `_ready()`, `_process(delta)`, `_input(event)` y los del juego (`_on_beat_hit`,
+  `_good_note_hit`...), que también son señales: `beat_hit.connect(...)`, `await song_start`.
+- **Clases:** un archivo con `class_name` es una clase para los otros `.gd` del mod (por ejemplo en
+  `scripts/clases/`).
+- Los errores salen en la pantalla, en español y con la línea. Como los `.luaj`, no están encerrados: instala mods
+  de gente en la que confíes.
+
+Todo está explicado en el [README de Flux Engine](https://github.com/darnellpsych-funkin/FNF-FluxEngine#gdscript-gd),
+con ejemplos.
+
 ## Créditos de Flux Slice
 
 - **Friday Night Funkin'**: The Funkin' Crew (Apache 2.0). Este repo es su código con cambios.
@@ -354,8 +399,9 @@ Todo el lenguaje está en [su README](https://github.com/darnellpsych-funkin/lua
   juego base están marcados con `Flux Slice` o `Flux Engine` en el código.
 - **Los lenguajes hechos de cero en Haxe** (`source/flux/langs`), siguiendo el código y la documentación de sus
   autores: **TScript** (Tobias Glasmachers, MIT), **TScript clásico**
-  (Kevery), **FScript** (Magnus Opera, MIT), **EScript** (Claudius Jähn, MIT) y **mscript** (Chris Rink,
-  Apache 2.0). **Visual Script** (`source/flux/visualscript`) está basado en VisualScriptEngine de Viktor
+  (Kevery), **FScript** (Magnus Opera, MIT), **EScript** (Claudius Jähn, MIT), **mscript** (Chris Rink,
+  Apache 2.0) y **GDScript** (Juan Linietsky, Ariel Manzur y los colaboradores de [Godot Engine](https://godotengine.org),
+  MIT; no hay código de Godot, y este engine no es parte de Godot). **Visual Script** (`source/flux/visualscript`) está basado en VisualScriptEngine de Viktor
   Kovacs (MIT), y **ZS Script** (`source/flux/vendor/zsscript`) es el transpilador de ZS Engine de
   SuperHero2010 (Apache 2.0).
 - **FoxLite** (dwdvIl, con ayuda de Kuru-Bot, MIT; `source/flux/vendor/foxlite`): el motor 3D. Los cambios están en su

@@ -27,7 +27,7 @@ class PsychLayers
   /**
    * Desde este `zIndex` va lo que los scripts agregan adelante de todo.
    */
-  static inline final FRONT:Int = 2000;
+  public static inline final FRONT:Int = 2000;
 
   var play:PsychPlay;
   var frontCount:Int = 0;

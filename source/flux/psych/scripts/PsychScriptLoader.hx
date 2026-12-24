@@ -72,6 +72,10 @@ class PsychScriptLoader
     #if MSCRIPT_ALLOWED
     languages.set('.mscript', (path, code) -> new flux.scripting.FluxMScript(path, code, PsychPlay.instance));
     #end
+    #if GDSCRIPT_ALLOWED
+    // GDScript, el lenguaje de Godot Engine. (Con `new`, Haxe tipa los menús del juego antes de tiempo y no compila.)
+    languages.set('.gd', (path, code) -> Type.createInstance(flux.scripting.FluxGDScript, [path, code, PsychPlay.instance]));
+    #end
     #if VISUALSCRIPT_ALLOWED
     // Visual Script: los nodos conectados en el editor de Flux Engine
     languages.set('.vscript', (path, code) -> new PsychVisualScript(path, code));
@@ -84,7 +88,7 @@ class PsychScriptLoader
    */
   static final ORDER:Array<String> = [
     '.hx', '.hscript', '.flux', '.fluxx', '.luau', '.hxs', '.ss', '.hsp', '.rhx', '.nx', '.nxs', '.tscript', '.tss', '.fss', '.escript', '.mscript',
-    '.vscript'
+    '.gd', '.vscript'
   ];
 
   /**
@@ -127,6 +131,10 @@ class PsychScriptLoader
       PsychPlay.instance?.addTextToDebug('$path\nNo se pudo leer el script.', FlxColor.RED);
       return null;
     }
+    #if GDSCRIPT_ALLOWED
+    // Un `.gd` con `class_name` es una clase para otros scripts: no se corre solo.
+    if (extensionOf(path) == '.gd' && flux.langs.gdscript.GdParser.classNameOf(code) != null) return null;
+    #end
 
     var script:Null<FluxScript> = createFromCode(path, extensionOf(path) ?? '', code, modFolderOf(path));
     if (script != null) trace(' PSYCH '.bold() + ' Script cargado (${script.language}): $path');
