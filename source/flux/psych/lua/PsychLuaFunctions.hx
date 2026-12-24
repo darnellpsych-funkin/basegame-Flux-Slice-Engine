@@ -58,10 +58,8 @@ class PsychLuaFunctions
   static function findScript(file:String, ext:String = '.lua'):Null<String>
   {
     var funk:Null<PsychLua> = caller();
-    #if LUAU_ALLOWED
-    // Un `.luauc` también es un script de Lua de Psych (addLuaScript('scripts/algo.luauc')).
-    if (ext == '.lua' && flux.psych.scripts.PsychLuauClassic.isClassic(file)) ext = flux.psych.scripts.PsychLuauClassic.EXTENSION;
-    #end
+    // Los `.luauc` y los `.luaj` también son scripts de Lua de Psych (addLuaScript('scripts/algo.luaj')).
+    if (ext == '.lua') ext = flux.psych.scripts.PsychLuaBackends.extensionOf(file) ?? ext;
     if (!file.endsWith(ext)) file += ext;
     return PsychScripts.findScriptFile(file, funk?.modFolder);
   }

@@ -46,8 +46,8 @@ class ModuleHandler
       }
     }
     #if FEATURE_PSYCH_LUA
-    // Flux Slice: el módulo que lleva los eventos de la canción a los scripts de Psych.
-    addToModuleCache(new flux.psych.lua.PsychScriptModule());
+    // Flux Slice: los módulos que llevan los eventos del juego a los scripts de Psych y de LuaJ.
+    for (module in flux.psych.lua.PsychScriptModule.create()) addToModuleCache(module);
     #end
     reorderModuleCache();
 

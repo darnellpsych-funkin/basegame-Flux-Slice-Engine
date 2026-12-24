@@ -152,11 +152,13 @@ class PsychPlay
 
     var play:PsychPlay = new PsychPlay(state);
     var scripts:Array<String> = play.findScripts();
-    if (scripts.length == 0) return;
+    // Los globales de LuaJ (`.luajg`) también usan las llamadas de Psych.
+    var globals:Bool = #if LUAJ_ALLOWED flux.luaj.LuaJScriptModule.hasGlobals() #else false #end;
+    if (scripts.length == 0 && !globals) return;
 
     instance = play;
     play.start(scripts);
-    if (play.luaArray.length == 0 && play.hscriptArray.length == 0) destroyInstance();
+    if (play.luaArray.length == 0 && play.hscriptArray.length == 0 && !globals) destroyInstance();
   }
 
   /**
@@ -744,8 +746,9 @@ class PsychPlay
     globals.set('hasVocals', true);
 
     globals.set('curSection', curSection);
-    globals.set('curBeat', conductor.currentBeat);
-    globals.set('curStep', conductor.currentStep);
+    // En la cuenta regresiva son negativos; en Psych empiezan en 0.
+    globals.set('curBeat', Std.int(Math.max(0, conductor.currentBeat)));
+    globals.set('curStep', Std.int(Math.max(0, conductor.currentStep)));
     globals.set('curDecBeat', conductor.currentBeatTime);
     globals.set('curDecStep', conductor.currentStepTime);
 
@@ -921,6 +924,10 @@ class PsychPlay
       luaArray.remove(script);
       script.stop();
     }
+    #if LUAJ_ALLOWED
+    // Los globales de LuaJ (`.luajg`) reciben las llamadas de la canción como los `.lua`.
+    returnVal = flux.luaj.LuaJScriptModule.callFromSong(funcToCall, args, ignoreStops, exclusions, excludeValues, returnVal);
+    #end
     return returnVal;
   }
 
@@ -992,6 +999,9 @@ class PsychPlay
       if (exclusions.contains(script.scriptName)) continue;
       script.set(variable, arg);
     }
+    #if LUAJ_ALLOWED
+    flux.luaj.LuaJScriptModule.setFromSong(variable, arg, exclusions);
+    #end
   }
 
   public function setOnHScript(variable:String, arg:Dynamic, ?exclusions:Array<String>):Void
@@ -1206,6 +1216,16 @@ class PsychPlay
   public function songEvent(event:SongEventScriptEvent):Void
   {
     var data:SongEventData = event.eventData;
+    // Los eventos del juego base (`ZoomCamera`, `PlayAnimation`...); los de Psych llegan a `onEvent`.
+    if (data.eventKind != PsychEventSongEvent.ID)
+    {
+      var ret:Dynamic = callOnScripts('onSongEvent', [data.eventKind, data.value, data.time]);
+      if (ret == PsychLuaUtils.Function_Stop)
+      {
+        event.cancel();
+        return;
+      }
+    }
     if (data.eventKind == 'FocusCamera')
     {
       var target:Int = PsychChart.focusTarget(data);

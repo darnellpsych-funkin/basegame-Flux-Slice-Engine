@@ -278,6 +278,60 @@ end
 (salvo la imagen de las notas con `texture`), la barra de tiempo (el juego base no tiene) y los archivos
 sueltos en `mods/` (fuera de la carpeta de un mod).
 
+## LuaJ (.luaj, .luajx y .luajg)
+
+[LuaJ](https://github.com/darnellpsych-funkin/luaj) es el Lua de Flux: tiene las funciones del Lua de Psych, los objetos del juego
+directo y una sintaxis más corta. Funciona en **los mods de V-Slice y en los de Psych**, en PC y en móvil, sin instalar nada.
+
+```lua
+-- mods/MiMod/data/songs/bopeebo/luces.luaj
+function onSongStart()
+    hastaBeat(16)                                   -- espera sin frenar el juego
+    FlxTween.tween(bf, {alpha: 0.5}, 1, {ease: FlxEase.quadOut})
+    esperar(2)
+    cameraFlash('game', 'FFFFFF', 0.5)
+    bf.alpha = 1
+end
+
+function onBeatHit()
+    if curBeat % 4 == 0 then camHUD.zoom += 0.05 end
+end
+
+function onSongEvent(tipo, valor, tiempo)           -- los eventos del chart de V-Slice
+    if tipo == 'ZoomCamera' then debugPrint(`zoom a {valor.zoom}`) end
+end
+```
+
+**Dónde van** en un mod de V-Slice:
+
+| Archivo | Cuándo corre |
+|---|---|
+| `scripts/algo.luaj` | En todas las canciones |
+| `data/songs/<canción>/algo.luaj` | En esa canción |
+| `data/stages/<escenario>.luaj` | Cuando se usa ese escenario |
+| `data/characters/<personaje>.luaj` | Cuando está ese personaje |
+| `scripts/notekinds/<tipo>.luaj` | Cuando la canción tiene notas de ese tipo |
+| `scripts/algo.luajg` o `scripts/global/algo.luaj` | En todo el juego, sin reiniciarse |
+| `states/<Menú>.luaj` | Mientras ese menú está abierto (`MainMenuState`, `FreeplayState`, `PauseSubState`...) |
+
+En los mods de Psych van donde van los `.lua`; los globales y los de `states/` son iguales en los dos.
+
+- **En las canciones** tienen las mismas funciones y llamadas que los `.lua` de Psych (la sección de arriba), también en las canciones
+  del juego base. `onSongEvent(tipo, valor, tiempo)` es de este engine: recibe los eventos de V-Slice, y con
+  `return Function_Stop` el evento no se hace.
+- **En los menús** tienen `onCreate`, `onCreatePost`, `onUpdate`, `onBeatHit(beat)`, `onStepHit(step)` y `onDestroy`, y los campos
+  del menú se usan directo (`menuItems`, `funnyCam`...). Las funciones de Psych solo están durante una canción: en un menú se usan
+  los objetos (`FlxSprite`, `FlxText`, `FlxTween`...). En el freeplay los objetos van en su cámara: `texto.camera = funnyCam`.
+- **Los globales** reciben lo de los dos, más `onStateCreate(menú)`, `onStateCreatePost(menú)`, `onStateSwitch(menú)` y los eventos de
+  los módulos `.hxc` con su evento (`onNoteHit(event)`, `onSubStateOpenEnd(event)`, `onSongLoaded(event)`...).
+- `.luajx` además tiene clases (`class Jefe extends FlxSprite`), `switch` y `try`/`catch`. `.luajxx` tiene también los charts
+  (`chart()`); sus modcharts todavía no están en este engine.
+- Los errores y los `print` salen en la pantalla, con el archivo y la línea.
+- A diferencia de los `.hxc`, no están encerrados: pueden usar cualquier clase del juego y escribir archivos. Instala mods de gente en
+  la que confíes.
+
+Todo el lenguaje está en [su README](https://github.com/darnellpsych-funkin/luaj#readme), con ejemplos.
+
 ## Créditos de Flux Slice
 
 - **Friday Night Funkin'**: The Funkin' Crew (Apache 2.0). Este repo es su código con cambios.
@@ -288,6 +342,8 @@ sueltos en `mods/` (fuera de la carpeta de un mod).
   (`StageData`, `Paths`, `BGSprite`...) están adaptados de su código al juego base, con el aviso en cada
   archivo.
 - **LuaJIT** (Mike Pall, MIT) con **linc_luajit** (superpowers04 y otros, MIT): corren los scripts Lua.
+- **LuaJ** (`source/flux/vendor/luaj`) es un fork de **Lua 5.5**, de Roberto Ierusalimschy, Waldemar Celes y Luiz Henrique de
+  Figueiredo (PUC-Rio, MIT).
 - **Luau** (Roblox, MIT; `source/flux/vendor/luau`): corre los scripts `.luau` y `.luauc`. Los tipos de
   Roblox (`Color3`, `Vector2`...) son de **luau-roblox** (Scythe Technology, MIT), con cambios anotados en
   `source/flux/vendor/luau-roblox/README.md`.
