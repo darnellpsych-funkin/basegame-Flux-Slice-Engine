@@ -206,6 +206,10 @@ class PolymodHandler
       loadedModDirs.push(mod.dirName);
       loadedModIds.push(mod.id);
     }
+    #if (FEATURE_PSYCH_MODS && sys)
+    // Flux Slice: los scripts de LuaJ se buscan en los mods que están activos.
+    flux.psych.PsychModFileSystem.activeDirs = loadedModDirs;
+    #end
 
     #if FEATURE_DEBUG_FUNCTIONS
     var fileList:Array<String> = Polymod.listModFiles(PolymodAssetType.IMAGE);

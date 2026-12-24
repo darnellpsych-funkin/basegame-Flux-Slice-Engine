@@ -39,12 +39,11 @@ class PsychLua
 
   public static var lastCalledScript:Null<PsychLua> = null;
 
-  #if LUAU_ALLOWED
   /**
-   * Un `.luauc` corre en Luau en vez de LuaJIT (el Lua de Psych en Luau); las funciones de Psych las busca él.
+   * Los `.luauc` (Luau) y los `.luaj` (LuaJ) son scripts de Lua de Psych que corren en otra VM; las funciones de Psych
+   * las busca ella. `null` si es un `.lua`.
    */
-  public var luau:Null<flux.psych.scripts.PsychLuauClassic> = null;
-  #end
+  public var backend:Null<flux.psych.scripts.PsychLuaBackend> = null;
 
   #if FLUX_SCRIPTS_ALLOWED
   /**
@@ -67,9 +66,7 @@ class PsychLua
     LuaL.openlibs(lua);
 
     this.scriptName = scriptName.trim();
-    #if LUAU_ALLOWED
-    if (flux.psych.scripts.PsychLuauClassic.isClassic(this.scriptName)) luau = new flux.psych.scripts.PsychLuauClassic(this);
-    #end
+    backend = flux.psych.scripts.PsychLuaBackends.create(this);
     var game:Null<PsychPlay> = PsychPlay.instance;
     if (game != null) game.luaArray.push(this);
 
@@ -98,19 +95,17 @@ class PsychLua
     }
     #end
 
-    #if LUAU_ALLOWED
-    if (luau != null)
+    if (backend != null)
     {
-      if (!luau.run(code))
+      if (!backend.run(code))
       {
         stop();
         return;
       }
-      trace(' PSYCH '.bold() + ' Script cargado (Luau): ${this.scriptName}');
+      trace(' PSYCH '.bold() + ' Script cargado: ${this.scriptName}');
       call('onCreate', []);
       return;
     }
-    #end
 
     try
     {
@@ -200,14 +195,12 @@ class PsychLua
     try
     {
       if (lua == null) return PsychLuaUtils.Function_Continue;
-      #if LUAU_ALLOWED
-      if (luau != null)
+      if (backend != null)
       {
-        var result:Dynamic = luau.callFunction(func, args);
+        var result:Dynamic = backend.callFunction(func, args);
         if (closed) stop();
         return result;
       }
-      #end
 
       Lua.getglobal(lua, func);
       var type:Int = Lua.type(lua, -1);
@@ -251,9 +244,7 @@ class PsychLua
   public function exists(func:String):Bool
   {
     if (closed || lua == null) return false;
-    #if LUAU_ALLOWED
-    if (luau != null) return luau.exists(func);
-    #end
+    if (backend != null) return backend.exists(func);
     Lua.getglobal(lua, func);
     var type:Int = Lua.type(lua, -1);
     Lua.pop(lua, 1);
@@ -263,13 +254,11 @@ class PsychLua
   public function set(variable:String, data:Dynamic):Void
   {
     if (lua == null) return;
-    #if LUAU_ALLOWED
-    if (luau != null)
+    if (backend != null)
     {
-      luau.set(variable, data);
+      backend.set(variable, data);
       return;
     }
-    #end
 
     PsychLuaCallbacks.push(lua, data);
     Lua.setglobal(lua, variable);
@@ -281,9 +270,7 @@ class PsychLua
   public function get(variable:String):Dynamic
   {
     if (lua == null) return null;
-    #if LUAU_ALLOWED
-    if (luau != null) return luau.get(variable);
-    #end
+    if (backend != null) return backend.get(variable);
     Lua.getglobal(lua, variable);
     var result:Dynamic = Convert.fromLua(lua, -1);
     Lua.pop(lua, 1);
@@ -298,13 +285,11 @@ class PsychLua
       script.destroy();
     codeScripts.clear();
     #end
-    #if LUAU_ALLOWED
-    if (luau != null)
+    if (backend != null)
     {
-      luau.destroy();
-      luau = null;
+      backend.destroy();
+      backend = null;
     }
-    #end
 
     if (lua == null) return;
     Lua.close(lua);
@@ -324,9 +309,7 @@ class PsychLua
   public static function getBool(variable:String):Bool
   {
     if (lastCalledScript == null) return false;
-    #if LUAU_ALLOWED
-    if (lastCalledScript.luau != null) return lastCalledScript.luau.getBool(variable);
-    #end
+    if (lastCalledScript.backend != null) return lastCalledScript.backend.getBool(variable);
 
     var lua:State = lastCalledScript.lua;
     if (lua == null) return false;
@@ -343,9 +326,7 @@ class PsychLua
    */
   public function findScript(scriptFile:String, ext:String = '.lua'):Null<String>
   {
-    #if LUAU_ALLOWED
-    if (ext == '.lua' && flux.psych.scripts.PsychLuauClassic.isClassic(scriptFile)) ext = flux.psych.scripts.PsychLuauClassic.EXTENSION;
-    #end
+    if (ext == '.lua') ext = flux.psych.scripts.PsychLuaBackends.extensionOf(scriptFile) ?? ext;
     if (!scriptFile.endsWith(ext)) scriptFile += ext;
     return PsychScripts.findScriptFile(scriptFile, modFolder);
   }

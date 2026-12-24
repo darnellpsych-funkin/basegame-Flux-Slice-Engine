@@ -174,15 +174,13 @@ class PsychScripts
   }
 
   /**
-   * Las extensiones de los scripts que se cargan solos: `.lua`, con Luau también `.luauc` (el Lua de
-   * Psych en Luau), `.zs` (ZS Engine, pasa a Lua) y las de los demás lenguajes (`PsychScriptLoader`).
+   * Las extensiones de los scripts que se cargan solos: `.lua`, `.luauc` y `.luaj` (el Lua de
+   * Psych en Luau y en LuaJ), `.zs` (ZS Engine, pasa a Lua) y las de los demás lenguajes (`PsychScriptLoader`).
    */
   public static function extensions():Array<String>
   {
     var result:Array<String> = ['.lua'];
-    #if LUAU_ALLOWED
-    result.push('.luauc');
-    #end
+    result = result.concat(flux.psych.scripts.PsychLuaBackends.EXTENSIONS);
     #if FLUX_ZS
     result.push('.zs');
     #end
@@ -261,15 +259,23 @@ class PsychScripts
     for (type in noteTypes) pushNamed('custom_notetypes/$type');
     for (event in events) pushNamed('custom_events/$event');
     for (path in scriptFilesIn('data/$songId')) push(path);
+    #if LUAJ_ALLOWED
+    // Los `.luaj` de los mods normales (los de V-Slice).
+    for (path in flux.luaj.LuaJMods.songScripts(songId, stageNames, characters, noteTypes, events)) push(path);
+    #end
     return result;
   }
 
   /**
-   * Si hay algún script de Psych para la canción (si no hay, no se arma nada).
+   * Si puede haber algún script para la canción (si no hay, no se arma nada).
    */
   public static function hasAnyMod():Bool
   {
+    #if LUAJ_ALLOWED
+    return PsychModFileSystem.activeDirs.length > 0;
+    #else
     return songMod != null || globalMods.length > 0;
+    #end
   }
 }
 #end

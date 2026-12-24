@@ -55,6 +55,11 @@ class PsychModFileSystem extends SysZipFileSystem
    */
   public static var current(default, null):Null<PsychModFileSystem> = null;
 
+  /**
+   * Las carpetas de los mods activos, los de Psych y los demás (`PolymodHandler.loadedModDirs`).
+   */
+  public static var activeDirs:Array<String> = [];
+
   public function new(params:ZipFileSystemParams)
   {
     super(params);

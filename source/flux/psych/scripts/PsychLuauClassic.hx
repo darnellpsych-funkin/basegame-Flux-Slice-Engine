@@ -22,14 +22,9 @@ import flux.scripting.FluxLuau;
  * `Vector2`, `Enum`...) y `require`/`import` como los `.luau`. Las listas y objetos que devuelven las
  * funciones de Psych llegan como tablas, igual que en LuaJIT; `bit` y `unpack` funcionan como en LuaJIT.
  */
-class PsychLuauClassic extends FluxLuau
+class PsychLuauClassic extends FluxLuau implements PsychLuaBackend
 {
   public static inline var EXTENSION:String = '.luauc';
-
-  public static inline function isClassic(file:Null<String>):Bool
-  {
-    return file != null && file.toLowerCase().endsWith(EXTENSION);
-  }
 
   var funk:PsychLua;
   var wrappers:Map<String, Dynamic> = new Map<String, Dynamic>();
