@@ -3,6 +3,7 @@ package flux.psych.lua;
 #if (FEATURE_PSYCH_LUA && FEATURE_FOXLITE)
 import flixel.util.FlxColor;
 import flux.foxlite.Flux3D;
+import flux.foxlite.Flux3DScene;
 import flux.foxlite.FluxFoxLite;
 import flux.psych.lua.PsychLua.PsychLuaCallbacks;
 
@@ -16,6 +17,9 @@ class PsychLua3D
     Flux3D.variables = () -> PsychPlay.variables;
     Flux3D.findObject = (name) -> PsychLuaUtils.getObjectFromPath(name);
     Flux3D.onError = (message) -> report(message, FlxColor.RED);
+    Flux3D.addScene = addScene;
+    Flux3D.imageOf = (name) -> PsychLuaPaths.imageExists(name) ? PsychLuaPaths.image(name) : null;
+    Flux3D.callScripts = (name, args) -> PsychPlay.instance?.callOnScripts(name, args);
     FluxFoxLite.onWarning = (message) -> report('[FoxLite] $message', FlxColor.YELLOW);
 
     for (name => func in Flux3D.functions())
@@ -26,6 +30,18 @@ class PsychLua3D
         return (Std.isOfType(result, Bool) || Std.isOfType(result, Array)) ? result : result != null;
       }));
     }
+  }
+
+  /**
+   * Como `addLuaSprite`: adelante de todo, o atrás de los personajes.
+   */
+  static function addScene(scene:Flux3DScene, front:Bool):Void
+  {
+    var game:Null<PsychPlay> = PsychPlay.instance;
+    if (game == null) FlxG.state.add(scene);
+    else if (front) game.add(scene);
+    else
+      game.addBehindCharacters(scene);
   }
 
   static function report(message:String, color:FlxColor):Void

@@ -270,10 +270,64 @@ end
   `stop3DAnimation`, `get3DAnimations` y `remove3DObject`.
 - Cada objeto queda como variable con su nombre: sirven `setProperty('casa.x', 3)`, `doTweenX`, `startTween`, `setProperty('casa.visible', false)`...
   La cámara de la escena es `escena.view` (`setProperty('escena.view.fov', 80)`), y la escena es un sprite (`alpha`, `cameras`, shaders).
+- `add3DScene(escena, adelante)` agrega la escena al juego igual que `addLuaSprite`, y también sirve en los menús. Puede haber varias.
 - En un celular, `make3DScene('escena', 640, 360)` dibuja con menos píxeles y anda mejor.
 - **Con las clases de FoxLite** (para todo lo demás): `import foxlite.FoxScene;`, `import foxlite.loaders.FoxGLTFLoader;`... en `.hx`, `.hxs`,
   `.rhx`, `.nx`, `.flux`..., y en los `.hxc` de los mods de V-Slice (no hace falta llamar a `FoxRenderer.initLibs()`). Los mods de V-Slice que
   usan FoxLite como dependencia usan el del juego, que va compilado: no hace falta instalarlo aparte.
+
+**Formas**: `make3DShape(nombre, escena, forma, ancho, alto, color o imagen, repetir, lados)`, con `'sphere'`, `'cylinder'`, `'cone'`,
+`'torus'` o `'capsule'`.
+
+**Física**: gravedad, un piso, y cajas y pelotas que chocan y rebotan. Es propia de Flux y anda también en el celular.
+
+```lua
+add3DPhysics('escena', 9.8, 0)                    -- cuánto cae todo, y la altura del piso (false: sin piso)
+make3DShape('pelota', 'escena', 'sphere', 1, 1, 'FF3030')
+set3DPosition('pelota', 0, 5, 0)
+add3DBody('pelota', 1, 0.7)                       -- cuánto pesa y cuánto rebota
+add3DBody('pared', 0)                             -- con 0 queda fija: los demás chocan con ella
+push3D('pelota', 2, 5, 0)                         -- un golpe; set3DVelocity cambia la velocidad
+
+function on3DHit(a, b, fuerza)                    -- algo chocó ('floor' es el piso)
+    if a == 'pelota' and is3DGrounded('pelota') then playSound('golpe') end
+end
+```
+
+**Sin escena**: `tilt3D('giro', 'boyfriend', ánguloX, ánguloY, z)` gira en 3D, con perspectiva, a un personaje, un texto o cualquier
+sprite. Queda como variable: `startTween('t', 'giro', {angleY = 360}, 2, {})`. También tiene `shade` (cuánto se oscurece al girar),
+`distance` (con menos, la perspectiva se nota más), `pivotX` y `pivotY`. Lo más corto es `set3DAngle('boyfriend', 0, 40)`.
+
+**Pisos, techos y paredes que se deforman con la cámara** ([parallaxLT](https://github.com/GO-Miles/parallaxLT)):
+
+```lua
+makeParallaxSprite('suelo', 'tablas', -200, 640)                          -- images/tablas.png
+setParallax('suelo', 0, 0, 0.95, 0.95, 1.3, 1.1, 'horizontal')            -- el centro, y el scrollFactor de atrás y de adelante
+addLuaSprite('suelo', false)
+```
+
+**En LuaJ** (también en los mods de V-Slice), todo eso se escribe con objetos. Está explicado en
+[el README de LuaJ](https://github.com/darnellpsych-funkin/luaj#3d), y hay un ejemplo completo: [`mundo3d.luaj`](https://github.com/darnellpsych-funkin/FNF-FluxEngine/blob/main/docs/flux-examples/mundo3d.luaj).
+
+```lua
+local mundo = escena3D {fondo = '182848', camara = {0, 3, 9, mira = {0, 1, 0}}}
+mundo:piso {ancho = 30, largo = 30, imagen = 'pasto', repetir = 8}
+local pelota = mundo:pelota {0, 6, 0, color = '30FF60', masa = 1, rebote = 0.8}
+pelota:empujar(0, 5, 0)
+```
+
+**El 3D de Codename Engine y T-Bar Engine** (Flx3D, con las clases de Away3D) anda encima de FoxLite, también en el celular:
+`import flx3d.Flx3DView;`, `import away3d.entities.Mesh;`... en `.hx`, `.hxs`, `.rhx`, `.flux`, `.luaj`... (en los `.hxc` de V-Slice, no).
+
+- Están `Flx3DView` (con `addModel`), `FlxView3D`, `Flx3DCamera`, `Flx3DUtil`, `ObjectContainer3D`, `Mesh`, `Sprite3D`, `SkyBox`, las
+  formas (`CubeGeometry`, `PlaneGeometry`, `SphereGeometry`, `CylinderGeometry`, `ConeGeometry`, `TorusGeometry`, `CapsuleGeometry`),
+  `ColorMaterial`, `TextureMaterial`, `DirectionalLight`, `PointLight`, `StaticLightPicker`, `Camera3D`, `PerspectiveLens`,
+  `OrthographicLens`, `Loader3D` y `Cast`, con los mismos nombres, medidas y valores.
+- Los modelos pueden ser `.obj`, `.glb` y `.gltf` (los `.glb` tienen además `mesh.play('Animación')`). Los `.dae`, `.awd`, `.md2` y `.md5`
+  hay que pasarlos antes con Blender.
+- No están las sombras de Away3D, los efectos de los materiales (`addMethod`), los `Segment` ni los animadores. Si un script usa algo
+  que falta, sale en la pantalla.
+- Ejemplo: [`flx3d.hx`](https://github.com/darnellpsych-funkin/FNF-FluxEngine/blob/main/docs/flux-examples/flx3d.hx).
 
 **Todavía no:** diálogos, crear notas desde un script (`new Note(...)`), skins de notas y splashes del mod
 (salvo la imagen de las notas con `texture`), la barra de tiempo (el juego base no tiene) y los archivos
@@ -406,6 +460,14 @@ con ejemplos.
   SuperHero2010 (Apache 2.0).
 - **FoxLite** (dwdvIl, con ayuda de Kuru-Bot, MIT; `source/flux/vendor/foxlite`): el motor 3D. Los cambios están en su
   `README.md`; los errores del 3D en este engine se avisan acá, no a FoxLite.
+- **parallaxLT** ([It'z Miles](https://github.com/GO-Miles/parallaxLT), Apache 2.0; `source/flux/vendor/parallaxlt`): los pisos y paredes de
+  `makeParallaxSprite`.
+- **flixel-perspective** ([Blossomical](https://github.com/Blossomical/flixel-perspective), MIT) y **FlxPerspective**
+  ([TheZoroForce240](https://github.com/TheZoroForce240/FlxPerspective), MIT): la idea de `tilt3D`. **FoxPhysX**
+  ([ZSolarDev](https://github.com/ZSolarDev/FoxPhysX), MIT): la de ponerle física a FoxLite.
+- **Flx3D** ([lunarcleint](https://github.com/lunarcleint/3D-HaxeFlixel) y Ne_Eo, MIT) y [Away3D](https://github.com/openfl/away3d)
+  (Apache 2.0): sus clases más usadas están hechas de nuevo encima de FoxLite, con sus mismos nombres y medidas
+  (`source/flux/foxlite/away/`).
 
 # Getting Started
 
