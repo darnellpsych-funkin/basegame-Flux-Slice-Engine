@@ -1,4 +1,4 @@
-# Prueba: baja el APK del release en borrador, lo abre en un emulador y le saca fotos (rama temporal)
+# Prueba: baja el APK del release en borrador, lo abre en un Android y le saca fotos (rama temporal)
 name: Probar Android
 on:
   push:
@@ -6,7 +6,7 @@ on:
 permissions:
   contents: write
 jobs:
-  probar:
+  emulador:
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
@@ -16,8 +16,8 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-          ls -la /dev/kvm
-      - name: El APK del borrador
+      - &apk
+        name: El APK del borrador
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -26,3 +26,11 @@ jobs:
           ls -la apk
       - name: Emulador
         run: bash prueba/emulador.sh apk/*.apk
+  arm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - *apk
+      - name: Android ARM
+        run: bash prueba/arm.sh apk/*.apk
