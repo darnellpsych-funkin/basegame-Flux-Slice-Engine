@@ -117,12 +117,15 @@ class FluxShaders
     return 'no compila';
   }
 
-  static function isES(context:Context3D):Bool
+  /**
+   * Si es OpenGL ES (los teléfonos y el navegador).
+   */
+  public static function isES(context:Context3D):Bool
   {
     return context.__context.type == OPENGLES || context.__context.type == WEBGL;
   }
 
-  static function supportsES3(context:Context3D):Bool
+  public static function supportsES3(context:Context3D):Bool
   {
     // "OpenGL ES 3.2 V@0..." o "WebGL 2.0 (OpenGL ES 3.0 ...)"
     var version:EReg = ~/OpenGL ES (\d+)/;

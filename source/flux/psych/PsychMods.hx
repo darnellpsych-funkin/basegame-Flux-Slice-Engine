@@ -1,6 +1,8 @@
 package flux.psych;
 
 #if FEATURE_PSYCH_MODS
+import haxe.io.Path;
+
 using StringTools;
 
 /**
@@ -12,6 +14,11 @@ using StringTools;
  */
 class PsychMods
 {
+  /**
+   * Las imágenes de un mod: PNG y las texturas comprimidas (`flux.textures`).
+   */
+  public static final IMAGE_EXTENSIONS:Array<String> = ['png', 'astc', 'ktx2', 'ktx', 'dds'];
+
   /**
    * Los escenarios que vienen de mods de Psych (`stages/<id>.json` convertidos).
    */
@@ -294,6 +301,11 @@ class PsychMods
     for (i in 0...fallback.length)
       result.push(i < list.length ? float(list[i], fallback[i]) : fallback[i]);
     return result;
+  }
+
+  public static function isImage(file:String):Bool
+  {
+    return IMAGE_EXTENSIONS.contains(Path.extension(file).toLowerCase());
   }
 
   /**

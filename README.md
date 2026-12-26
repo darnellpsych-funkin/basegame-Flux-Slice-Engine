@@ -82,6 +82,29 @@ Hace falta un celular de 64 bits con Android 9 o más nuevo. Se instala con el n
 - **Notas encimadas:** si el chart tiene dos notas en el mismo carril y al mismo tiempo, al tocar una se
   va también la otra, sin contar un fallo que no se podía evitar.
 
+## Texturas comprimidas (.dds, .ktx, .ktx2 y .astc)
+
+Un PNG pesa poco en el disco, pero en la memoria de video se abre entero: 4 bytes por punto, 64 MB una hoja de 4096x4096.
+Una textura comprimida queda comprimida también ahí, y carga más rápido. Sirven en cualquier mod, de V-Slice o de Psych.
+
+- **Cómo se usan:** van al lado del PNG o en su lugar, con el mismo nombre (`images/characters/bf.dds` por `bf.png`). Los
+  `.xml`, los `.json` y los scripts siguen diciendo `bf` o `bf.png`: no hay que cambiar nada más.
+- **Cuál conviene:** cada tarjeta de video lee los suyos.
+
+  | Para | Formato | Archivos | Una hoja de 4096x4096 |
+  | --- | --- | --- | --- |
+  | Teléfono | ASTC de 6x6 (hay de 4x4 a 12x12) | `.astc`, `.ktx`, `.ktx2` | 7 MB |
+  | Teléfono | ETC2 | `.ktx`, `.ktx2` | 16 MB |
+  | PC | BC3 (DXT5) | `.dds`, `.ktx`, `.ktx2` | 16 MB |
+  | PC | BC1 (DXT1), sin transparencia | `.dds`, `.ktx`, `.ktx2` | 8 MB |
+  | PC de 2010 en adelante | BC7, el de más calidad | `.dds`, `.ktx`, `.ktx2` | 16 MB |
+
+- **Si hay varias,** se usa la que lee la tarjeta de video, y si no lee ninguna, el PNG. Sin PNG, el juego abre igual la que
+  haya: se ve bien, pero ocupa lo mismo que un PNG.
+- **Cómo se hacen:** `astcenc -cl bf.png bf.astc 6x6 -medium` ([ASTC Encoder](https://github.com/ARM-software/astc-encoder)) o
+  `magick bf.png -define dds:mipmaps=0 -define dds:compression=dxt5 bf.dds` ([ImageMagick](https://imagemagick.org)).
+- **Lo que no lee:** los `.ktx2` con Basis Universal o Zstandard (con zlib sí), y los DDS que no son una imagen plana.
+
 ## Mods de Psych Engine
 
 El juego también carga mods hechos para **Psych Engine** (pensado para los de la 1.0.x; los de la 0.6 y
@@ -487,6 +510,8 @@ con ejemplos.
   SuperHero2010 (Apache 2.0).
 - **FoxLite** (dwdvIl, con ayuda de Kuru-Bot, MIT; `source/flux/vendor/foxlite`): el motor 3D. Los cambios están en su
   `README.md`; los errores del 3D en este engine se avisan acá, no a FoxLite.
+- **texture2ddecoder** ([K0lb3](https://github.com/K0lb3/texture2ddecoder), con código de Ishotihadus, Perfare y Maratyszcza, MIT;
+  `source/flux/vendor/texture2ddecoder`): abre las texturas comprimidas que la tarjeta de video no lee.
 - **parallaxLT** ([It'z Miles](https://github.com/GO-Miles/parallaxLT), Apache 2.0; `source/flux/vendor/parallaxlt`): los pisos y paredes de
   `makeParallaxSprite`.
 - **flixel-perspective** ([Blossomical](https://github.com/Blossomical/flixel-perspective), MIT) y **FlxPerspective**

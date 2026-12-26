@@ -145,6 +145,18 @@ class PsychModFileSystem extends SysZipFileSystem
   }
 
   /**
+   * El archivo de verdad de una imagen (la ruta va sin la extensión): el PNG o una textura comprimida, o `null`.
+   */
+  public function rawImage(path:String):Null<String>
+  {
+    for (extension in PsychMods.IMAGE_EXTENSIONS)
+    {
+      if (super.exists('$path.$extension')) return '$path.$extension';
+    }
+    return null;
+  }
+
+  /**
    * Si es una carpeta de verdad.
    */
   public function rawIsDirectory(path:String):Bool
@@ -396,7 +408,7 @@ class PsychModFileSystem extends SysZipFileSystem
     for (dir in rawList(modRoot))
     {
       var path:String = join(join(modRoot, dir), 'images/$image');
-      if (super.exists('$path.png') || super.exists('$path/Animation.json')) return null;
+      if (rawImage(path) != null || super.exists('$path/Animation.json')) return null;
     }
     if (Assets.exists(Paths.image(image))) return null;
 
@@ -529,7 +541,7 @@ class PsychModFileSystem extends SysZipFileSystem
     for (file in rawList(iconsPath))
     {
       var lower:String = file.toLowerCase();
-      if (!lower.endsWith('.png') || lower.startsWith('icon-')) continue;
+      if (!PsychMods.isImage(file) || lower.startsWith('icon-')) continue;
       var aliasPath:String = join(iconsPath, 'icon-$file');
       if (!super.exists(aliasPath)) addAlias(aliasPath, join(iconsPath, file));
     }
@@ -538,9 +550,10 @@ class PsychModFileSystem extends SysZipFileSystem
     var difficultiesPath:String = join(mod.path, 'images/menudifficulties');
     for (file in rawList(difficultiesPath))
     {
-      if (!file.toLowerCase().endsWith('.png')) continue;
-      var difficulty:String = file.substr(0, file.length - 4).toLowerCase();
-      for (target in ['images/freeplay/freeplay$difficulty.png', 'images/storymenu/difficulties/$difficulty.png'])
+      if (!PsychMods.isImage(file)) continue;
+      var difficulty:String = Path.withoutExtension(file).toLowerCase();
+      var extension:String = Path.extension(file);
+      for (target in ['images/freeplay/freeplay$difficulty.$extension', 'images/storymenu/difficulties/$difficulty.$extension'])
       {
         var aliasPath:String = join(mod.path, target);
         if (!super.exists(aliasPath)) addAlias(aliasPath, join(difficultiesPath, file));
