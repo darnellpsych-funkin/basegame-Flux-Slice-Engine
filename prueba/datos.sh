@@ -1,0 +1,2 @@
+ETIQUETA=v0.1.0; EXE=Funkin.exe
+PASOS="20: 15: 20:{ENTER} 8:{ENTER} 8: 10:{DOWN} 5:{ENTER} 15: 10:"
