@@ -14,7 +14,7 @@ on:
         type: boolean
         description: Save the build artifact to Github Actions (sends to itch otherwise)
         default: false
-  push:
+  # Flux Slice: not on every push. It needs The Funkin' Crew's own machines and keys, so here it would wait forever.
 
 jobs:
 

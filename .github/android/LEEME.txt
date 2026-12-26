@@ -1,0 +1,27 @@
+basegame Flux Slice Engine para Android
+=======================================
+
+Hace falta un celular de 64 bits con Android 9 o más nuevo.
+
+CÓMO INSTALARLO
+1. Toca el archivo basegame-Flux-Slice-Engine-android.apk.
+2. Si Android pregunta, deja instalar apps de esa fuente (el navegador o el administrador de archivos).
+3. Se instala con el nombre "Flux Slice", aparte del juego oficial: puedes tener los dos.
+
+CÓMO PONER MODS (los de V-Slice y los de Psych Engine)
+1. Abre el juego una vez, para que haga sus carpetas.
+2. En el juego: Options > Open Data Folder. Se abre la carpeta del juego.
+3. Pega la carpeta del mod (descomprimida) adentro de "mods".
+4. Cierra el juego del todo y ábrelo de nuevo.
+También está en Android/data/com.darnellpsychfunkin.basegamefluxslice/files/mods
+
+PARA ACTUALIZARLO
+Instala el APK nuevo encima del que tienes: los mods y los puntajes quedan. Si lo desinstalas, se borran.
+
+CRÉDITOS
+Friday Night Funkin' es de The Funkin' Crew Inc. (ninjamuffin99, PhantomArcade, Kawai Sprite, evilsk8r y los demás).
+Este es un fork de su código (licencia Apache 2.0), de joaquinalonso (darnellpsych-funkin), con código escrito con ayuda de IA (Claude).
+No es la versión oficial. Las imágenes, la música y los sonidos del juego son de The Funkin' Crew y su licencia no permite publicarlos:
+este APK es para probar el engine, no para subirlo a otros sitios.
+Los créditos de las librerías están en el README del repositorio:
+https://github.com/darnellpsych-funkin/basegame-Flux-Slice-Engine
