@@ -1,6 +1,8 @@
 #!/bin/bash
 # compilar.sh OPCIONES...: compila el APK, muestra cómo va cada minuto y, si falla, los errores
 L=/tmp/compilar.txt; F=/tmp/termino; rm -f "$F"
+# Los encabezados precompilados no sirven de una vez para la otra (Clang mira la fecha de cada archivo), y con uno viejo hxcpp se queda esperando
+[ -d "$HXCPP_COMPILE_CACHE" ] && find "$HXCPP_COMPILE_CACHE" -name '*.pch' -delete
 ( timeout --signal=KILL "${LIMITE:-100m}" haxelib run lime build android -release "$@" > "$L" 2>&1; echo $? > "$F" ) &
 while [ ! -e "$F" ]; do
   sleep 60 & wait $! ; [ -e "$F" ] && break
