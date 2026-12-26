@@ -11,6 +11,7 @@ import flixel.tweens.FlxEase.EaseFunction;
 import flixel.tweens.FlxTween;
 import flixel.util.FlxColor;
 import flixel.util.FlxTimer;
+import funkin.play.character.BaseCharacter;
 import openfl.display.BlendMode;
 import Type.ValueType;
 import llua.Lua;
@@ -325,7 +326,8 @@ class PsychLuaUtils
     {
       var myIndices:Array<Int> = parseIndices(indices);
 
-      if (prefix != null) sprite.animation.addByIndices(name, prefix, myIndices, '', framerate, loop);
+      if (prefix != null && PsychFields.copyPose(sprite, name, prefix, framerate, loop)) {}
+      else if (prefix != null) sprite.animation.addByIndices(name, prefix, myIndices, '', framerate, loop);
       else
         sprite.animation.add(name, myIndices, framerate, loop);
 
@@ -368,6 +370,12 @@ class PsychLuaUtils
 
   public static function loadFrames(spr:FlxSprite, image:String, spriteType:String):Void
   {
+    var original:Null<BaseCharacter> = Std.isOfType(spr, PsychModchartSprite) ? animatedCharacter(image) : null;
+    if (original != null)
+    {
+      (cast spr : PsychModchartSprite).copyLooks(original);
+      return;
+    }
     switch (spriteType.toLowerCase().replace(' ', ''))
     {
       case 'aseprite' | 'ase' | 'json' | 'jsoni8':
@@ -382,6 +390,20 @@ class PsychLuaUtils
       default:
         spr.frames = PsychLuaPaths.getAtlas(image);
     }
+  }
+
+  /**
+   * El personaje hecho con un atlas de Animate que tiene esa imagen (`imageFile`), o `null`.
+   */
+  public static function animatedCharacter(image:String):Null<BaseCharacter>
+  {
+    var stage = funkin.play.PlayState.instance?.currentStage;
+    if (stage == null || image == null || image == '') return null;
+    for (character in [stage.getBoyfriend(), stage.getDad(), stage.getGirlfriend()])
+    {
+      if (character != null && character.isAnimate && PsychFields.get(character, 'imageFile') == image) return character;
+    }
+    return null;
   }
 
   public static function destroyObject(tag:String):Void

@@ -17,6 +17,7 @@ class PsychStatics
   static var prefs:Null<PsychPrefsView> = null;
   static var conductor:Null<PsychConductorView> = null;
   static var gameOver:Null<PsychGameOverView> = null;
+  static var notes:Null<PsychNoteClassView> = null;
 
   /**
    * Lo que usa `getPropertyFromClass` para una clase: un reemplazo de una clase de Psych, o la clase de
@@ -37,9 +38,17 @@ class PsychStatics
       case 'GameOverSubstate' | 'substates.GameOverSubstate':
         if (gameOver == null) gameOver = new PsychGameOverView();
         return gameOver;
+      case 'Note' | 'objects.Note':
+        return noteClass();
       default:
     }
     return resolveRealClass(name);
+  }
+
+  public static function noteClass():PsychNoteClassView
+  {
+    if (notes == null) notes = new PsychNoteClassView();
+    return notes;
   }
 
   /**
@@ -86,8 +95,10 @@ class PsychPrefsView extends PsychStaticView
     return switch (field)
     {
       case 'data': this;
-      case 'downScroll': Preferences.downscroll;
-      case 'middleScroll': false;
+      case 'downScroll': #if (FEATURE_PSYCH_MODS && sys) PsychView.downScroll #else Preferences.downscroll #end;
+      case 'middleScroll': #if (FEATURE_PSYCH_MODS && sys) PsychView.middleScroll #else false #end;
+      case 'arrowRGB': #if (FEATURE_PSYCH_MODS && sys) PsychNoteStyle.ARROW_RGB #else null #end;
+      case 'arrowRGBPixel': #if (FEATURE_PSYCH_MODS && sys) PsychNoteStyle.ARROW_RGB_PIXEL #else null #end;
       case 'opponentStrums': true;
       case 'showFPS': false;
       case 'flashing': Preferences.flashingLights;
@@ -143,6 +154,12 @@ class PsychPrefsView extends PsychStaticView
         Preferences.flashingLights = value == true;
       case 'camZooms':
         Preferences.zoomCamera = value == true;
+      #if sys
+      case 'middleScroll' | 'downScroll':
+        PsychView.scriptOption(field, value == true);
+      #end
+      case 'hideHud':
+        PsychPlay.instance?.hideHud(value == true);
       default:
         // Las demás opciones de Psych no existen en el juego base.
     }
@@ -179,6 +196,36 @@ class PsychConductorView extends PsychStaticView
   override public function setMember(field:String, value:Dynamic):Bool
   {
     return true;
+  }
+}
+
+/**
+ * Los datos de la clase `Note` de Psych que usan los modcharts (`Note.swagWidth`...).
+ */
+class PsychNoteClassView extends PsychStaticView
+{
+  public function new()
+  {
+    super('Note');
+  }
+
+  override public function getMember(field:String):Dynamic
+  {
+    return switch (field)
+    {
+      case 'swagWidth': 112.0;
+      case 'SUSTAIN_SIZE': 44;
+      case 'colArray': ['purple', 'blue', 'green', 'red'];
+      case 'pixelInt': [0, 1, 2, 3];
+      case 'defaultNoteSkin': 'noteSkins/NOTE_assets';
+      case 'defaultNoteTypes': ['', 'Alt Animation', 'Hey!', 'Hurt Note', 'GF Sing', 'No Animation'];
+      case 'PURP_NOTE': 0;
+      case 'BLUE_NOTE': 1;
+      case 'GREEN_NOTE': 2;
+      case 'RED_NOTE': 3;
+      case 'globalRgbShaders': [];
+      default: PsychFields.UNHANDLED;
+    }
   }
 }
 

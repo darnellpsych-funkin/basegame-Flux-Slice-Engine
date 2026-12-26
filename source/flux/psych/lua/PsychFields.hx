@@ -1,7 +1,12 @@
 package flux.psych.lua;
 
 #if FEATURE_PSYCH_LUA
+import animate.FlxAnimate;
+import flixel.FlxCamera;
 import flixel.FlxSprite;
+import flixel.animation.FlxAnimationController;
+import flixel.animation.FlxBaseAnimation;
+import flixel.math.FlxPoint;
 import flixel.ui.FlxBar;
 import flixel.util.FlxColor;
 import funkin.data.song.SongData.SongNoteData;
@@ -11,6 +16,8 @@ import funkin.play.components.HealthIcon;
 import funkin.play.notes.NoteSprite;
 import funkin.play.notes.StrumlineNote;
 import funkin.play.notes.SustainTrail;
+
+using StringTools;
 
 /**
  * Flux Slice: los nombres de Psych Engine sobre los objetos del juego base.
@@ -74,7 +81,10 @@ class PsychFields
     if (Std.isOfType(obj, BaseCharacter)) return getCharacterField(cast obj, field);
     if (Std.isOfType(obj, HealthIcon)) return getIconField(cast obj, field);
     if (Std.isOfType(obj, PsychStaticView)) return (obj : PsychStaticView).getMember(field);
-    if (Std.isOfType(obj, animate.FlxAnimateController)) return getAnimateField(cast obj, field);
+    if (Std.isOfType(obj, FlxAnimationController)) return getAnimationField(cast obj, field);
+    if (Std.isOfType(obj, FlxBaseAnimation)) return getAnimationName(cast obj, field);
+    if (Std.isOfType(obj, FlxCamera)) return getCameraField(cast obj, field);
+    if (obj == NoteSprite) return PsychStatics.noteClass().getMember(field);
     return UNHANDLED;
   }
 
@@ -97,12 +107,110 @@ class PsychFields
     if (Std.isOfType(obj, BaseCharacter)) return setCharacterField(cast obj, field, value);
     if (Std.isOfType(obj, HealthIcon)) return setIconField(cast obj, field, value);
     if (Std.isOfType(obj, PsychStaticView)) return (obj : PsychStaticView).setMember(field, value);
+    if (field == 'frames' && Std.isOfType(obj, PsychModchartSprite)) return setFrames(cast obj, value);
+    return false;
+  }
+
+  //
+  // Fantasmas de los personajes
+  //
+
+  /**
+   * El "nombre del cuadro" de un personaje hecho con un atlas de Animate: la animación y el cuadro que se ven.
+   */
+  static inline final POSE:String = 'flux-pose|';
+
+  /**
+   * Si `prefix` es la pose de un personaje (`animation.frameName`), se la pone al objeto como animación.
+   */
+  public static function copyPose(sprite:FlxSprite, name:String, prefix:String, ?frameRate:Float, ?looped:Bool):Bool
+  {
+    if (prefix == null || !prefix.startsWith(POSE) || !Std.isOfType(sprite, PsychModchartSprite)) return false;
+    var parts:Array<String> = prefix.split('|');
+    (cast sprite : PsychModchartSprite).copyAnimation(name, parts[1], Std.parseInt(parts[2] ?? '0') ?? 0, frameRate, looped);
+    return true;
+  }
+
+  /**
+   * `objeto.frames = personaje.frames`.
+   */
+  static function setFrames(sprite:PsychModchartSprite, value:Dynamic):Bool
+  {
+    var stage = PlayState.instance?.currentStage;
+    if (stage == null || value == null) return false;
+    for (character in [stage.getBoyfriend(), stage.getDad(), stage.getGirlfriend()])
+    {
+      if (character == null || !character.isAnimate || character.frames != value) continue;
+      sprite.copyLooks(character);
+      return true;
+    }
     return false;
   }
 
   //
   // Atlas de Animate (`anim` del FlxAnimate de Psych)
   //
+
+  static function getAnimationField(controller:FlxAnimationController, field:String):Dynamic
+  {
+    @:privateAccess var owner:Dynamic = controller._sprite;
+    if (Std.isOfType(owner, StrumlineNote))
+    {
+      return switch (field)
+      {
+        case 'name': psychStrumAnim(controller.curAnim?.name);
+        case 'play': function(name:String, ?force:Bool, ?reversed:Bool, ?frame:Int) playStrumAnim(owner, name);
+        case 'exists': function(name:String) return controller.exists(name) || controller.exists(name == 'pressed' ? 'press' : name);
+        default: UNHANDLED;
+      }
+    }
+    if (field == 'frameName' && controller.curAnim != null && Std.isOfType(owner, BaseCharacter) && (owner : BaseCharacter).isAnimate)
+      return POSE + controller.curAnim.name + '|' + controller.curAnim.curFrame;
+    if (Std.isOfType(controller, animate.FlxAnimateController)) return getAnimateField(cast controller, field);
+    return UNHANDLED;
+  }
+
+  /**
+   * `strum.animation.curAnim.name`.
+   */
+  static function getAnimationName(animation:FlxBaseAnimation, field:String):Dynamic
+  {
+    if (field != 'name') return UNHANDLED;
+    @:privateAccess var owner:Dynamic = animation.parent?._sprite;
+    return Std.isOfType(owner, StrumlineNote) ? psychStrumAnim(animation.name) : UNHANDLED;
+  }
+
+  /**
+   * El nombre en Psych de una animación de las flechas del juego base.
+   */
+  static function psychStrumAnim(name:Null<String>):Null<String>
+  {
+    return switch (name)
+    {
+      case 'press': 'pressed';
+      case 'confirm-hold': 'confirm';
+      default: name;
+    }
+  }
+
+  /**
+   * Lo que tenían las cámaras en el Flixel de Psych.
+   */
+  static function getCameraField(camera:FlxCamera, field:String):Dynamic
+  {
+    return switch (field)
+    {
+      case 'setFilters':
+        function(?filters:Array<Dynamic>) {
+          var list:Array<openfl.filters.BitmapFilter> = [];
+          if (filters != null) for (filter in filters)
+            list.push(cast filter);
+          camera.filters = list;
+        };
+      case '_filters': camera.filters;
+      default: UNHANDLED;
+    }
+  }
 
   static function getAnimateField(controller:animate.FlxAnimateController, field:String):Dynamic
   {
@@ -118,6 +226,21 @@ class PsychFields
       case 'addBySymbolIndices':
         function(name:String, symbol:String, indices:Array<Int>, ?frameRate:Float = 24, ?looped:Bool = true, ?x:Float = 0, ?y:Float = 0) {
           owner.addSymbol(name, symbol, indices, frameRate, looped, x, y);
+        };
+      case 'addByPrefix':
+        function(name:String, prefix:String, ?frameRate:Float = 30, ?looped:Bool = true, ?flipX:Bool = false, ?flipY:Bool = false) {
+          if (!copyPose(owner, name, prefix, frameRate, looped)) controller.addByPrefix(name, prefix, frameRate, looped, flipX, flipY);
+        };
+      case 'copyFrom':
+        function(other:FlxAnimationController) {
+          @:privateAccess var original:Dynamic = other?._sprite;
+          if (Std.isOfType(original, FlxAnimate) && (original : FlxAnimate).isAnimate)
+          {
+            owner.copyLooks(original);
+            owner.copyAnimations();
+          }
+          else if (other != null) controller.copyFrom(other);
+          return controller;
         };
       case 'curSymbol' | 'curInstance': owner.isAnimate ? controller.curAnim : null;
       case 'curFrame': controller.curAnim?.curFrame ?? 0;
@@ -155,9 +278,8 @@ class PsychFields
         var icon:Dynamic = data?.healthIcon;
         icon?.id ?? character.characterId;
       case 'healthColorArray':
-        var psych:Dynamic = psychData(character);
-        var colors:Null<Array<Dynamic>> = psych?.healthbar;
-        colors ?? [161, 161, 161];
+        var color:FlxColor = PsychMods.healthColor(character) ?? 0xFFA1A1A1;
+        extra(character, field, [color.red, color.green, color.blue]);
       case 'positionArray':
         var psych:Dynamic = psychData(character);
         psych?.position ?? [0, 0];
@@ -169,7 +291,9 @@ class PsychFields
         psych?.vocals ?? '';
       case 'imageFile':
         @:privateAccess var data:Dynamic = character._data;
-        data?.assetPath ?? '';
+        var image:String = data?.assetPath ?? '';
+        image.substr(image.indexOf(':') + 1);
+      case 'offset': new PsychCharacterOffset(character);
       case 'jsonScale':
         @:privateAccess var data:Dynamic = character._data;
         data?.scale ?? 1;
@@ -193,6 +317,9 @@ class PsychFields
           character.animationOffsets.set(name, [x, y]);
         };
       case 'animOffsets': character.animationOffsets;
+      case 'isAnimateAtlas': character.isAnimate;
+      case 'atlas': character.isAnimate ? character : null;
+      case '_lastPlayedAnimation': character.getCurrentAnimation();
       case 'animPaused':
         character.animation?.curAnim?.paused ?? false;
       default: UNHANDLED;
@@ -225,6 +352,7 @@ class PsychFields
           };
           Reflect.setField(psych, key, value);
         }
+        else setExtra(character, field, value);
       case 'noAntialiasing':
         character.antialiasing = value != true;
       case 'animPaused':
@@ -246,6 +374,14 @@ class PsychFields
     {
       // En Psych `direction` es hacia dónde van las notas (90 = normal); en el juego base es el carril.
       case 'direction': extra(strum, 'psychDirection', 90);
+      case 'x': strum.x + PsychNotes.marginOf(strum).x;
+      case 'y': strum.y + PsychNotes.marginOf(strum).y;
+      case 'setPosition':
+        function(?x:Float = 0, ?y:Float = 0) {
+          setStrumField(strum, 'x', x);
+          setStrumField(strum, 'y', y);
+        };
+      case 'scale' if (line != null && (line.strumlineScale.x != 1 || line.strumlineScale.y != 1)): new PsychStrumScale(strum, line.strumlineScale);
       case 'noteData': (strum.direction : Int);
       case 'downScroll': line?.isDownscroll ?? Preferences.downscroll;
       case 'player': (line != null && line.isPlayer) ? 1 : 0;
@@ -282,7 +418,14 @@ class PsychFields
     {
       case 'direction':
         setExtra(strum, 'psychDirection', PsychMods.float(value, 90));
-      case 'texture' | 'resetAnim' | 'sustainReduce':
+      case 'x':
+        strum.x = PsychMods.float(value, 0) - PsychNotes.marginOf(strum).x;
+      case 'y':
+        strum.y = PsychMods.float(value, 0) - PsychNotes.marginOf(strum).y;
+      case 'texture':
+        setExtra(strum, field, value);
+        PsychNotes.applyStrumTexture(strum, Std.string(value));
+      case 'resetAnim' | 'sustainReduce':
         setExtra(strum, field, value);
       case 'noteData' | 'downScroll' | 'player' | 'useRGBShader' | 'rgbShader':
         // No se cambian en el juego base.
@@ -358,6 +501,103 @@ class PsychFields
         return false;
     }
     return true;
+  }
+}
+
+/**
+ * El tamaño de una flecha cuando el juego la achica o la agranda (en el teléfono): los scripts leen y ponen
+ * el de siempre (0.7).
+ */
+class PsychStrumScale
+{
+  var strum:StrumlineNote;
+  var line:FlxPoint;
+
+  public var x(get, set):Float;
+  public var y(get, set):Float;
+
+  public function new(strum:StrumlineNote, line:FlxPoint)
+  {
+    this.strum = strum;
+    this.line = line;
+  }
+
+  public function set(x:Float = 0, ?y:Float):Void
+  {
+    this.x = x;
+    this.y = y ?? x;
+  }
+
+  function get_x():Float
+    return strum.scale.x / line.x;
+
+  function set_x(value:Float):Float
+  {
+    strum.scale.x = value * line.x;
+    return value;
+  }
+
+  function get_y():Float
+    return strum.scale.y / line.y;
+
+  function set_y(value:Float):Float
+  {
+    strum.scale.y = value * line.y;
+    return value;
+  }
+}
+
+/**
+ * El `offset` de un personaje de Psych: el de la animación que se ve (en el juego base va aparte, en `animOffsets`).
+ * Como en Psych, lo que pone un script dura hasta la próxima animación.
+ */
+@:access(funkin.play.stage.Bopper)
+class PsychCharacterOffset
+{
+  var character:BaseCharacter;
+
+  public var x(get, set):Float;
+  public var y(get, set):Float;
+
+  public function new(character:BaseCharacter)
+  {
+    this.character = character;
+  }
+
+  public function set(x:Float = 0, ?y:Float):Void
+  {
+    this.x = x;
+    this.y = y ?? x;
+  }
+
+  public function add(x:Float = 0, y:Float = 0):Void
+  {
+    this.x += x;
+    this.y += y;
+  }
+
+  function get_x():Float
+    return character.offset.x + (character.animOffsets[0] - character.globalOffsets[0]) * character.scale.x;
+
+  function set_x(value:Float):Float
+  {
+    if (character.scale.x != 0) character.animOffsets = [
+      (value - character.offset.x) / character.scale.x + character.globalOffsets[0],
+      character.animOffsets[1]
+    ];
+    return value;
+  }
+
+  function get_y():Float
+    return character.offset.y + (character.animOffsets[1] - character.globalOffsets[1]) * character.scale.y;
+
+  function set_y(value:Float):Float
+  {
+    if (character.scale.y != 0) character.animOffsets = [
+      character.animOffsets[0],
+      (value - character.offset.y) / character.scale.y + character.globalOffsets[1]
+    ];
+    return value;
   }
 }
 

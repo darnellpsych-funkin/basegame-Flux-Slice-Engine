@@ -91,6 +91,7 @@ class PsychHudState
 
   public function restore():Void
   {
+    PsychNotes.restoreStrums();
     for (state in sprites)
     {
       var sprite:FlxSprite = state.sprite;

@@ -15,6 +15,7 @@ import funkin.play.notes.NoteSprite;
 import funkin.play.notes.Strumline;
 import funkin.play.notes.StrumlineNote;
 import funkin.play.notes.SustainTrail;
+import funkin.play.notes.notestyle.NoteStyle;
 
 /**
  * Flux Slice: las notas de Psych Engine sobre las del juego base.
@@ -47,6 +48,22 @@ class PsychNotes
    */
   static var homes:Array<Array<FlxPoint>> = [[], []];
 
+  /**
+   * Cuánto más adentro de su imagen se ve la flecha: [oponente, jugador]. En Psych la imagen no tiene margen, así que
+   * los scripts cuentan desde donde se ve.
+   */
+  static var margins:Array<FlxPoint> = [FlxPoint.get(), FlxPoint.get()];
+
+  /**
+   * Dónde puso el juego cada salpicadura y cada brillo de nota larga, para que sigan a su flecha.
+   */
+  static var effects:haxe.ds.ObjectMap<Dynamic, PsychNoteEffect> = new haxe.ds.ObjectMap();
+
+  /**
+   * Las flechas a las que un script les cambió la imagen (las de los mods de Psych no tienen margen).
+   */
+  static var changedStrums:Array<StrumlineNote> = [];
+
   static var notesGroup:PsychGroup = new PsychGroup();
   static var notesFrame:Float = -1;
   static var unspawnList:Array<PsychNoteView> = [];
@@ -58,6 +75,7 @@ class PsychNotes
     views = new haxe.ds.ObjectMap();
     baseOffsets = new haxe.ds.ObjectMap();
     sustainPieces = new haxe.ds.ObjectMap();
+    effects = new haxe.ds.ObjectMap();
     notesFrame = -1;
     unspawnFrame = -1;
     unspawnList = [];
@@ -83,25 +101,84 @@ class PsychNotes
   }
 
   /**
+   * Cuánto más a la derecha van las dos últimas flechas del oponente (con las flechas al medio).
+   */
+  static var opponentGap:Float = 0;
+
+  /**
+   * El lugar de cada flecha dentro de su `Strumline`.
+   */
+  static var restPlaces:Array<Array<FlxPoint>> = [[], []];
+
+  /**
    * Guarda dónde van las flechas al empezar la canción. (El juego base las sube 10 y las hace entrar bajando.)
    */
-  public static function recordHomes():Void
+  public static function recordHomes(gap:Float = 0, settled:Bool = false):Void
   {
     homes = [[], []];
+    restPlaces = [[], []];
+    opponentGap = gap;
     var lines = strumlines();
     for (i in 0...lines.length)
     {
       var line:Null<Strumline> = lines[i];
+      margins[i] = flux.psych.PsychView.arrowMargin(line);
       if (line == null) continue;
       for (strum in line.strumlineNotes.members)
-        homes[i].push(strum == null ? FlxPoint.get() : FlxPoint.get(strum.x, strum.alpha == 0 ? strum.y + 10 : strum.y));
+      {
+        var place:FlxPoint = strum == null ? FlxPoint.get() : FlxPoint.get(strum.x, (strum.alpha == 0 && !settled) ? strum.y + 10 : strum.y);
+        homes[i].push(place);
+        restPlaces[i].push(FlxPoint.get(place.x - line.x, place.y - line.y));
+      }
     }
+  }
+
+  /**
+   * Pone una flecha en su lugar dentro de su `Strumline`.
+   */
+  public static function settle(strum:StrumlineNote):Void
+  {
+    var line:Null<Strumline> = strumlineOf(strum);
+    if (line == null) return;
+    var place:Null<FlxPoint> = restPlaces[line == PlayState.instance?.playerStrumline ? 1 : 0][strum.direction];
+    if (place != null) strum.setPosition(line.x + place.x, line.y + place.y);
   }
 
   public static function home(player:Bool, lane:Int):FlxPoint
   {
     var list:Array<FlxPoint> = homes[player ? 1 : 0];
     return (lane >= 0 && lane < list.length) ? list[lane] : FlxPoint.weak();
+  }
+
+  /**
+   * El margen de una flecha (`x` e `y` de los scripts son los de la imagen más esto).
+   */
+  public static function marginOf(strum:StrumlineNote):FlxPoint
+  {
+    if (changedStrums.contains(strum)) return FlxPoint.weak();
+    return margins[strumlineOf(strum) == PlayState.instance?.playerStrumline ? 1 : 0];
+  }
+
+  /**
+   * Cuánto se movió una flecha desde el principio.
+   */
+  static function movement(player:Bool, lane:Int, strum:StrumlineNote):FlxPoint
+  {
+    var place:FlxPoint = home(player, lane);
+    var margin:FlxPoint = margins[player ? 1 : 0];
+    var own:FlxPoint = changedStrums.contains(strum) ? FlxPoint.weak() : margin;
+    return FlxPoint.get(strum.x + own.x - place.x - margin.x, strum.y + own.y - place.y - margin.y);
+  }
+
+  /**
+   * `defaultPlayerStrumX0`, `defaultOpponentStrumY0`...: dónde empieza cada flecha, como lo ven los scripts.
+   */
+  public static function defaultPosition(player:Bool, lane:Int):FlxPoint
+  {
+    var place:FlxPoint = home(player, lane);
+    var margin:FlxPoint = margins[player ? 1 : 0];
+    var gap:Float = (!player && lane > 1) ? opponentGap : 0;
+    return FlxPoint.get(place.x + margin.x + gap, place.y + margin.y);
   }
 
   //
@@ -383,6 +460,26 @@ class PsychNotes
   {
     var texture:String = Std.string(noteValue(note.noteData, 'texture') ?? '');
     if (texture == '') return;
+
+    // Una imagen de flechas completa cambia también la nota larga.
+    var style:Null<NoteStyle> = skinFor(texture);
+    if (style != null)
+    {
+      var width:Float = note.width;
+      var ratio:Float = note.scale.x / noteStyleOf(note).getNoteScale();
+      note.setupNoteGraphic(style);
+      note.scale.scale(ratio, ratio);
+      note.updateHitbox();
+      note.direction = note.noteData.getDirection();
+      note.x += (width - note.width) / 2;
+      if (note.holdNoteSprite != null)
+      {
+        note.holdNoteSprite.setupHoldNoteGraphic(style);
+        note.holdNoteSprite.sustainLength = note.holdNoteSprite.sustainLength;
+      }
+      return;
+    }
+
     var frames = PsychLuaPaths.getSparrowAtlas(texture);
     if (frames == null) return;
     var scaleX:Float = note.scale.x;
@@ -398,9 +495,118 @@ class PsychNotes
     note.updateHitbox();
   }
 
+  static function noteStyleOf(note:NoteSprite):NoteStyle
+  {
+    var line:Null<Strumline> = strumlines()[note.noteData.getMustHitNote() ? 1 : 0];
+    @:privateAccess return line?.noteStyle ?? funkin.data.notestyle.NoteStyleRegistry.instance.fetchDefault();
+  }
+
+  /**
+   * Las flechas de una imagen que puso un script (`texture`), o `null` si no tiene todas las que hacen falta.
+   */
+  static function skinFor(texture:String):Null<NoteStyle>
+  {
+    var pixel:Bool = flux.psych.PsychNoteStyle.isPixel(PlayState.instance?.currentChart?.noteStyle);
+    var style:Null<NoteStyle> = flux.psych.PsychNoteStyle.forTexture(PsychScripts.songMod, texture, pixel);
+    if (style == null || style._data?.assets?.note == null) return null;
+    return style;
+  }
+
+  /**
+   * Cambia la imagen de una flecha (`texture` de `StrumNote`).
+   */
+  public static function applyStrumTexture(strum:StrumlineNote, texture:String):Void
+  {
+    var style:Null<NoteStyle> = skinFor(texture);
+    if (style == null || style._data?.assets?.noteStrumline == null) return;
+    var old:FlxPoint = marginOf(strum);
+    var line:Null<Strumline> = strumlineOf(strum);
+    var animation:String = strum.getCurrentAnimation();
+    dressStrum(strum, style, line);
+    // Se sigue viendo en el mismo lugar.
+    strum.x += old.x;
+    strum.y += old.y;
+    if (!changedStrums.contains(strum)) changedStrums.push(strum);
+    PsychFields.playStrumAnim(strum, animation);
+  }
+
+  static function dressStrum(strum:StrumlineNote, style:NoteStyle, line:Null<Strumline>):Void
+  {
+    style.applyStrumlineFrames(strum);
+    style.applyStrumlineAnimations(strum, strum.direction);
+    var scale:Float = style.getStrumlineScale();
+    strum.scale.set(scale * (line?.strumlineScale.x ?? 1), scale * (line?.strumlineScale.y ?? 1));
+    strum.updateHitbox();
+  }
+
+  /**
+   * Al reintentar la canción las flechas vuelven a su imagen (en Psych se crean de nuevo).
+   */
+  public static function restoreStrums():Void
+  {
+    for (strum in changedStrums)
+    {
+      var line:Null<Strumline> = strumlineOf(strum);
+      if (line == null || strum.scale == null) continue;
+      @:privateAccess var style:NoteStyle = line.noteStyle;
+      dressStrum(strum, style, line);
+      strum.playStatic();
+    }
+    changedStrums = [];
+  }
+
   //
   // Las notas siguen a su flecha (como en Psych)
   //
+
+  /**
+   * Las salpicaduras y los brillos de las notas largas también van con su flecha.
+   */
+  static function followEffects(line:Strumline, player:Bool):Void
+  {
+    @:privateAccess var splashes = line.noteSplashes.members;
+    for (splash in splashes)
+    {
+      if (splash == null || !splash.alive) continue;
+      var name:String = splash.animation?.curAnim?.name ?? '';
+      var lane:Int = SPLASH_NAMES.findIndex(direction -> name.startsWith('splash$direction'));
+      if (lane != -1) followEffect(line, player, splash, lane);
+    }
+    @:privateAccess var covers = line.noteHoldCovers.members;
+    for (cover in covers)
+    {
+      if (cover == null || !cover.alive) continue;
+      var lane:Int = cover.holdNote != null ? cover.holdNote.noteDirection : (effects.get(cover)?.lane ?? -1);
+      if (lane == -1) continue;
+      followEffect(line, player, cover, lane);
+      var strum:Null<StrumlineNote> = line.strumlineNotes.members[lane];
+      if (strum != null && strum.alpha != 1) cover.alpha = strum.alpha;
+    }
+  }
+
+  static final SPLASH_NAMES:Array<String> = ['LEFT', 'DOWN', 'UP', 'RIGHT'];
+
+  static function followEffect(line:Strumline, player:Bool, sprite:flixel.FlxSprite, lane:Int):Void
+  {
+    var strum:Null<StrumlineNote> = line.strumlineNotes.members[lane];
+    if (strum == null) return;
+    var effect:Null<PsychNoteEffect> = effects.get(sprite);
+    // El juego usa los mismos objetos una y otra vez: si no está donde lo dejamos, lo acaba de poner.
+    if (effect == null || effect.lane != lane || sprite.x != effect.x || sprite.y != effect.y)
+    {
+      effect = {
+        lane: lane,
+        baseX: sprite.x,
+        baseY: sprite.y,
+        x: 0,
+        y: 0
+      };
+      effects.set(sprite, effect);
+    }
+    var moved:FlxPoint = movement(player, lane, strum);
+    sprite.x = effect.x = effect.baseX + moved.x;
+    sprite.y = effect.y = effect.baseY + moved.y;
+  }
 
   public static function followStrums():Void
   {
@@ -410,6 +616,7 @@ class PsychNotes
       var line:Null<Strumline> = lines[i];
       if (line == null || line.customPositionData) continue;
       var player:Bool = i == 1;
+      followEffects(line, player);
 
       for (note in line.notes.members)
       {
@@ -418,6 +625,7 @@ class PsychNotes
         var strum:Null<StrumlineNote> = line.strumlineNotes.members[lane];
         if (strum == null) continue;
         var origin:FlxPoint = home(player, lane);
+        var moved:FlxPoint = movement(player, lane, strum);
         var data:SongNoteData = note.noteData;
 
         if (noteValue(data, 'copyX') == true)
@@ -428,9 +636,9 @@ class PsychNotes
             base = note.x - origin.x;
             baseOffsets.set(note, base);
           }
-          note.x = strum.x + base + PsychMods.float(noteValue(data, 'offsetX'), 0);
+          note.x = origin.x + moved.x + base + PsychMods.float(noteValue(data, 'offsetX'), 0);
         }
-        if (noteValue(data, 'copyY') == true) note.y += (strum.y - origin.y) + PsychMods.float(noteValue(data, 'offsetY'), 0);
+        if (noteValue(data, 'copyY') == true) note.y += moved.y + PsychMods.float(noteValue(data, 'offsetY'), 0);
         if (!note.hasBeenHit && noteValue(data, 'copyAlpha') == true) note.alpha = strum.alpha * PsychMods.float(noteValue(data, 'multAlpha'), 1);
         if (noteValue(data, 'copyAngle') == true)
         {
@@ -447,6 +655,7 @@ class PsychNotes
         var strum:Null<StrumlineNote> = line.strumlineNotes.members[lane];
         if (strum == null) continue;
         var origin:FlxPoint = home(player, lane);
+        var moved:FlxPoint = movement(player, lane, strum);
         var data:SongNoteData = hold.noteData;
 
         if (noteValue(data, 'copyX') == true)
@@ -457,9 +666,9 @@ class PsychNotes
             base = hold.x - origin.x;
             baseOffsets.set(hold, base);
           }
-          hold.x = strum.x + base + PsychMods.float(noteValue(data, 'offsetX'), 0);
+          hold.x = origin.x + moved.x + base + PsychMods.float(noteValue(data, 'offsetX'), 0);
         }
-        if (noteValue(data, 'copyY') == true) hold.y += (strum.y - origin.y) + PsychMods.float(noteValue(data, 'offsetY'), 0);
+        if (noteValue(data, 'copyY') == true) hold.y += moved.y + PsychMods.float(noteValue(data, 'offsetY'), 0);
         if (!hold.missedNote && hold.alpha > 0 && noteValue(data, 'copyAlpha') == true)
         {
           hold.alpha = strum.alpha * PsychMods.float(noteValue(data, 'multAlpha'), 1);
@@ -536,6 +745,7 @@ class PsychNotes
     var args:Array<Dynamic> = [id, (data.getDirection() : Int), psychType(data), false];
     if (mustPress)
     {
+      event.healthChange *= game.healthGain;
       game.callOnNoteScripts('goodNoteHitPre', args, note);
       game.callOnNoteScripts('goodNoteHit', args, note);
       game.RecalculateRating(false);
@@ -568,6 +778,8 @@ class PsychNotes
     }
     var map:Null<Map<String, Dynamic>> = extras.get(data);
     if (map != null && map.exists('missHealth')) event.healthChange = -PsychMods.float(map.get('missHealth'), -event.healthChange);
+    event.healthChange *= game.healthLoss;
+    if (game.instakillOnMiss) event.healthChange = -Constants.HEALTH_MAX;
 
     game.callOnNoteScripts('noteMiss', [indexOf(note), (data.getDirection() : Int), psychType(data), false], note);
     game.RecalculateRating(true);
@@ -685,5 +897,24 @@ class PsychNotes
       }
     }
   }
+}
+
+typedef PsychNoteEffect =
+{
+  var lane:Int;
+
+  /**
+   * Dónde lo puso el juego.
+   */
+  var baseX:Float;
+
+  var baseY:Float;
+
+  /**
+   * Dónde quedó después de seguir a la flecha.
+   */
+  var x:Float;
+
+  var y:Float;
 }
 #end

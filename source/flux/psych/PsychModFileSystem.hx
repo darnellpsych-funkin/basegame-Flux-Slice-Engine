@@ -299,16 +299,20 @@ class PsychModFileSystem extends SysZipFileSystem
     if (file.alias != null) return super.getFileBytes(file.alias);
     if (generated.exists(pathKey)) return generated.get(pathKey);
 
-    var text:Null<String> = null;
+    var bytes:Null<Bytes> = null;
     try
     {
-      text = file.build();
+      if (file.draw != null) bytes = file.draw();
+      else
+      {
+        var text:Null<String> = file.build();
+        if (text != null) bytes = Bytes.ofString(text);
+      }
     }
     catch (e)
     {
       trace(' PSYCH '.bold() + ' Error al convertir ${file.description}: ${e.details()}');
     }
-    var bytes:Null<Bytes> = text == null ? null : Bytes.ofString(text);
     generated.set(pathKey, bytes);
     return bytes;
   }
@@ -571,12 +575,45 @@ class PsychModFileSystem extends SysZipFileSystem
 
   function addGenerated(path:String, description:String, build:Void->Null<String>):Void
   {
-    addVirtual(path, {build: build, alias: null, description: description});
+    addVirtual(path, {
+      build: build,
+      draw: null,
+      alias: null,
+      description: description
+    });
   }
 
   function addAlias(path:String, target:String):Void
   {
-    addVirtual(path, {build: null, alias: target, description: target});
+    addVirtual(path, {
+      build: null,
+      draw: null,
+      alias: target,
+      description: target
+    });
+  }
+
+  /**
+   * Un archivo de texto nuevo dentro de un mod, que se arma la primera vez que se lee.
+   */
+  public function addText(path:String, description:String, build:Void->Null<String>):Void
+  {
+    generated.remove(key(path));
+    addGenerated(path, description, build);
+  }
+
+  /**
+   * Lo mismo con un archivo que no es de texto (una imagen).
+   */
+  public function addBytes(path:String, description:String, draw:Void->Null<Bytes>):Void
+  {
+    generated.remove(key(path));
+    addVirtual(path, {
+      build: null,
+      draw: draw,
+      alias: null,
+      description: description
+    });
   }
 
   function addVirtual(path:String, file:PsychVirtualFile):Void
@@ -724,6 +761,11 @@ typedef PsychVirtualFile =
    * Arma el texto del archivo (la conversión).
    */
   var build:Null<Void->Null<String>>;
+
+  /**
+   * Arma el archivo si no es de texto (las imágenes que se dibujan acá).
+   */
+  var draw:Null<Void->Null<Bytes>>;
 
   /**
    * O un archivo de verdad con otro nombre.

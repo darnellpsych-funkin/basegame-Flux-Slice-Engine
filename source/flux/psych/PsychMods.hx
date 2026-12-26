@@ -112,6 +112,27 @@ class PsychMods
   public static final FIRST_FRAMES:Map<String, Array<Int>> = ['characters/boyfriend' => [415, 418], 'characters/bfandgf' => [520, 431]];
 
   /**
+   * Los colores de la barra de vida (`healthbar_colors`) de los personajes que Psych también tiene. Los demás de la
+   * misma familia (`bf-christmas`, `gf-car`...) usan el del nombre más corto.
+   */
+  static final BUILTIN_HEALTH_COLORS:Map<String, Int> = [
+    'bf' => 0xFF31B0D1,
+    'bf-pixel' => 0xFF7BD6F6,
+    'gf' => 0xFFA5004D,
+    'dad' => 0xFFAF66CE,
+    'spooky' => 0xFFD57E00,
+    'monster' => 0xFFF3FF6E,
+    'pico' => 0xFFB7D855,
+    'mom' => 0xFFD8558E,
+    'parents' => 0xFFC45EAE,
+    'senpai' => 0xFFFFAA6F,
+    'spirit' => 0xFFFF3C6E,
+    'tankman' => 0xFFE1E1E1,
+    'darnell' => 0xFF735EB0,
+    'nene' => 0xFFA1A1A1
+  ];
+
+  /**
    * Los nombres que un objeto del escenario no puede tener en Psych (`StageData.reservedNames`).
    */
   public static final RESERVED_STAGE_NAMES:Array<String> = ['gf', 'gfGroup', 'dad', 'dadGroup', 'boyfriend', 'boyfriendGroup'];
@@ -141,6 +162,9 @@ class PsychMods
     stages.clear();
     hiddenInFreeplay.clear();
     gameOverChars.clear();
+    #if sys
+    PsychNoteStyle.reset();
+    #end
   }
 
   /**
@@ -155,10 +179,6 @@ class PsychMods
   }
 
   /**
-   * Lee un JSON de un mod de Psych perdonando lo que Psych también perdona:
-   * BOM, texto después de la última llave y comas de más antes de `}` o `]`.
-   */
-  /**
    * El color de la barra de vida de un personaje de Psych (`healthbar_colors`), o `null`.
    */
   public static function healthColor(character:Null<funkin.play.character.BaseCharacter>):Null<flixel.util.FlxColor>
@@ -167,13 +187,39 @@ class PsychMods
     @:privateAccess var data:Dynamic = character._data;
     var psych:Dynamic = data == null ? null : Reflect.field(data, 'psych');
     var colors:Null<Array<Dynamic>> = psych?.healthbar;
-    if (colors == null || colors.length < 3) return null;
+    if (colors == null || colors.length < 3) return psychSong() ? builtinHealthColor(character.characterId) : null;
     return flixel.util.FlxColor.fromRGB(Std.int(float(colors[0], 255)), Std.int(float(colors[1], 255)), Std.int(float(colors[2], 255)));
   }
 
   /**
-   * Como en Psych, la barra de vida usa los colores del oponente (izquierda) y del jugador (derecha), si
-   * alguno es un personaje de Psych.
+   * El color que tiene en Psych un personaje del juego base, o `null` si Psych no lo tiene.
+   */
+  static function builtinHealthColor(id:String):Null<flixel.util.FlxColor>
+  {
+    var best:String = '';
+    for (name in BUILTIN_HEALTH_COLORS.keys())
+    {
+      if ((id == name || id.startsWith('$name-')) && name.length > best.length) best = name;
+    }
+    return best == '' ? null : BUILTIN_HEALTH_COLORS.get(best);
+  }
+
+  /**
+   * Si la canción que se está jugando es de un mod de Psych.
+   */
+  static function psychSong():Bool
+  {
+    #if sys
+    var id:Null<String> = funkin.play.PlayState.instance?.currentSong?.id;
+    return id != null && PsychModFileSystem.current?.modForSong(id) != null;
+    #else
+    return false;
+    #end
+  }
+
+  /**
+   * Como en Psych, la barra de vida usa los colores del oponente (izquierda) y del jugador (derecha): en las canciones
+   * de los mods de Psych, o si alguno es un personaje de Psych.
    */
   public static function applyHealthBarColors(game:funkin.play.PlayState):Void
   {
@@ -187,6 +233,10 @@ class PsychMods
     bar.updateBar();
   }
 
+  /**
+   * Lee un JSON de un mod de Psych perdonando lo que Psych también perdona:
+   * BOM, texto después de la última llave y comas de más antes de `}` o `]`.
+   */
   public static function parseJson(text:Null<String>):Dynamic
   {
     if (text == null) return null;

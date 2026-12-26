@@ -108,7 +108,19 @@ en Psych, y aparece en la lista de mods junto a los de V-Slice. Funciona donde e
   `school`, `tank`...) usan los de V-Slice. También `camera_speed`.
 - **Semanas:** `weeks/*.json` en el Story Mode y en Freeplay (con `hideFreeplay`), con sus personajes del
   menú, el fondo y las imágenes de las dificultades nuevas.
-- **Barra de vida:** con los colores de los personajes de Psych (`healthbar_colors`).
+- **Barra de vida:** con los colores de Psych, los de los personajes del mod (`healthbar_colors`) y los de los
+  del juego.
+- **Flechas propias:** `arrowSkin` y `splashSkin` del chart, o las que el mod trae en lugar de las del juego
+  (`noteSkins/NOTE_assets`, `noteSplashes`... con los nombres nuevos y los viejos), con sus notas largas y sus
+  salpicaduras. Las pintadas de rojo, verde y azul (Psych 0.7 en adelante) salen con el color de cada carril,
+  y también andan las pixeladas (`pixelUI/`).
+- **Vista de Psych:** las canciones de los mods de Psych se ven en 16:9 y con las flechas donde las pone Psych,
+  que es para lo que están hechos sus scripts. En el teléfono, si los controles son las flechas grandes, en estas
+  canciones se toca con los cuatro carriles. Se apaga en *Options > Preferences > Psych Mods View*.
+- **Shaders:** si un shader del mod no compila, se arregla solo. Los que se escriben en la PC casi nunca compilan
+  en el teléfono, que es más estricto (enteros donde van decimales, valores fuera de las funciones, `#version`...).
+  Si ni así funciona, el objeto se dibuja sin el efecto y sale un aviso, en vez de cerrarse el juego. Sirve para
+  todos los mods, también los de V-Slice.
 
 Igual que en Psych, los scripts de los mods de Psych no están encerrados (pueden leer y escribir archivos):
 instala mods de gente en la que confíes.
@@ -136,7 +148,11 @@ de Psych Engine 1.0.4 sobre el juego base:
   `iconP1`, `scoreTxt`, `defaultCamZoom`, `camZooming`, `songSpeed`, `strumLineNotes`, `playerStrums`,
   `notes`, `unspawnNotes`... y las clases `ClientPrefs`, `PlayState`, `Conductor` y `GameOverSubstate`.
   También los grupos (`boyfriendGroup`, `dadGroup`, `gfGroup`, `uiGroup`, `noteGroup`), los objetos del
-  JSON del escenario por su nombre y el chart (`PlayState.SONG.notes[curSection]`...).
+  JSON del escenario por su nombre y el chart (`PlayState.SONG.notes[curSection]`...). Los contadores
+  (`ratingsData[0].hits`, `sicks`), `healthGain`, `healthLoss`, `gfSpeed`, `showRating`, `showComboNum`...
+- **Opciones que cambia el mod:** `ClientPrefs.data.middleScroll`, `downScroll` y `hideHud` en `onCreate`.
+- **Fantasmas de los personajes** (la estela al cantar): `imageFile` y `animation.frameName` también sirven con
+  los personajes del juego, que son atlas de Animate.
 - **Cámara:** `triggerEvent('Camera Follow Pos', x, y)`, `isCameraOnForcedPos`, `cameraSpeed`,
   `moveCameraSection` y `boyfriendCameraOffset` (y los otros dos), como en Psych. El zoom también:
   `camGame.zoom` vuelve de a poco a `defaultCamZoom`, y los golpes de zoom empiezan cuando canta el
