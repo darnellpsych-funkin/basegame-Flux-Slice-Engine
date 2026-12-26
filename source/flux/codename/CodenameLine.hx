@@ -4,11 +4,14 @@ package flux.codename;
 import flixel.math.FlxPoint;
 import flixel.util.FlxColor;
 import flux.codename.CodenameObjects.CodenameNames;
+import flux.codename.CodenameObjects.CodenameSprite;
 import flux.input.FluxInput;
 import flux.psych.PsychCharacter;
 import flux.psych.PsychMods;
 import flux.psych.lua.PsychFields;
+import flux.psych.lua.PsychFields.PsychNoteView;
 import flux.psych.lua.PsychFields.PsychStaticView;
+import flux.psych.lua.PsychNotes;
 import flux.psych.lua.PsychPlay;
 import funkin.data.character.CharacterData.CharacterDataParser;
 import funkin.play.PlayState;
@@ -111,11 +114,26 @@ class CodenameLine extends PsychStaticView
       var direction:Int = CodenameCharts.laneOf(Std.int(PsychMods.float(note.id, 0)), keyCount);
       if (direction < 0) continue;
       var type:Int = Std.int(PsychMods.float(note.type, 0));
+      var time:Float = PsychMods.float(note.time, 0);
+      var length:Float = PsychMods.float(note.sLen, 0);
+      var kind:Null<String> = type > 0 && type <= types.length ? PsychMods.string(types[type - 1], null) : null;
       silent.push({
-        time: PsychMods.float(note.time, 0),
+        time: time,
         direction: direction,
-        length: PsychMods.float(note.sLen, 0),
-        type: type > 0 && type <= types.length ? PsychMods.string(types[type - 1], null) : null
+        length: length,
+        type: kind,
+        // En el juego base esa nota no existe: lleva solo sus datos.
+        view: {
+          strumTime: time,
+          sustainLength: length,
+          strumID: direction,
+          noteData: direction,
+          noteType: kind,
+          noteTypeID: type,
+          strumLine: this,
+          isSustainNote: false,
+          mustPress: false
+        }
       });
     }
     haxe.ds.ArraySort.sort(silent, (a, b) -> a.time < b.time ? -1 : (a.time > b.time ? 1 : 0));
@@ -469,19 +487,73 @@ class CodenameLine extends PsychStaticView
     }
   }
 
-  function strums():Array<Dynamic>
+  /**
+   * Las flechas. Las de una `strumLine` que en el juego base no tiene son cuatro imágenes que no se ven, para los scripts que
+   * las recorren todas.
+   */
+  public function strums():Array<Dynamic>
   {
-    return [for (strum in strumline()?.strumlineNotes?.members ?? []) strum];
+    var line:Null<Strumline> = strumline();
+    if (line != null) return [for (strum in line.strumlineNotes?.members ?? []) strum];
+    if (hidden == null)
+    {
+      hidden = [for (i in 0...4) new CodenameSprite()];
+      for (i in 0...4)
+      {
+        hidden[i].ID = i;
+        hidden[i].visible = false;
+      }
+    }
+    return hidden;
   }
 
-  function notes():Array<NoteSprite>
+  var hidden:Null<Array<Dynamic>> = null;
+
+  /**
+   * Las notas que faltan, de la última a la primera (como las ordena Codename): las que están en pantalla, las que todavía no
+   * salieron, y las que se cantan sin mostrarse.
+   */
+  function notes():Array<Dynamic>
   {
-    return [for (note in strumline()?.notes?.members ?? []) if (note != null && note.alive) note];
+    // Los scripts las recorren una por una: se arma una vez por cuadro.
+    if (notesFrame == FlxG.game.ticks) return notesList;
+    notesFrame = FlxG.game.ticks;
+    var line:Null<Strumline> = strumline();
+    if (line == null) notesList = [for (i in nextSilent...silent.length) silent[i].view];
+    else
+    {
+      var player:Bool = role == 'bf';
+      notesList = [for (note in line.notes?.members ?? []) if (note != null && note.alive) (note : Dynamic)];
+      for (view in PsychNotes.unspawnNotes())
+        if (view.mustPress == player) notesList.push(view);
+    }
+    haxe.ds.ArraySort.sort(notesList, (a, b) -> {
+      var before:Float = timeOf(b) - timeOf(a);
+      return before < 0 ? -1 : (before > 0 ? 1 : 0);
+    });
+    return notesList;
+  }
+
+  var notesFrame:Float = -1;
+  var notesList:Array<Dynamic> = [];
+
+  static function timeOf(note:Dynamic):Float
+  {
+    return Std.isOfType(note, PsychNoteView) ? (note : PsychNoteView).data.time : note.strumTime;
   }
 
   function type():Int
   {
     return role == 'bf' ? 1 : (role == 'dad' ? 0 : 2);
+  }
+
+  /**
+   * `for (strum in strumLine)`.
+   */
+  @:keep
+  public function iterator():Iterator<Dynamic>
+  {
+    return strums().iterator();
   }
 
   override public function getMember(field:String):Dynamic
@@ -490,6 +562,7 @@ class CodenameLine extends PsychStaticView
     return switch (field)
     {
       case 'members': strums();
+      case 'iterator': iterator;
       case 'length': strums().length;
       case 'forEach' | 'forEachAlive' | 'forEachExists': function(work:Dynamic->Void) for (strum in strums()) work(strum);
       case 'characters': characters;
@@ -559,6 +632,11 @@ typedef CodenameSilentNote =
   var direction:Int;
   var length:Float;
   var type:Null<String>;
+
+  /**
+   * Lo que ven los scripts.
+   */
+  var view:Dynamic;
 }
 
 /**
@@ -574,6 +652,15 @@ class CodenameList<T> extends PsychStaticView
     this.members = members;
   }
 
+  /**
+   * `for (strumLine in strumLines)`.
+   */
+  @:keep
+  public function iterator():Iterator<T>
+  {
+    return members.iterator();
+  }
+
   override public function getMember(field:String):Dynamic
   {
     return switch (field)
@@ -581,7 +668,7 @@ class CodenameList<T> extends PsychStaticView
       case 'members': members;
       case 'length': members.length;
       case 'forEach' | 'forEachAlive' | 'forEachExists': function(work:T->Void) for (member in members) if (member != null) work(member);
-      case 'iterator': () -> members.iterator();
+      case 'iterator': iterator;
       case 'indexOf': function(member:T):Int return members.indexOf(member);
       case 'getFirstAlive' | 'getFirstExisting': function():Null<T> return members[0];
       default: PsychFields.UNHANDLED;
@@ -590,9 +677,9 @@ class CodenameList<T> extends PsychStaticView
 }
 
 /**
- * `strumLine.notes`: las notas que están en pantalla.
+ * `strumLine.notes`: las notas que faltan.
  */
-class CodenameNotes extends CodenameList<NoteSprite> {}
+class CodenameNotes extends CodenameList<Dynamic> {}
 
 /**
  * `onHit` y `onMiss` de una `strumLine`: funciones que se llaman con el evento.

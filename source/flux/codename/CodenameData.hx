@@ -199,10 +199,18 @@ class CodenameData
 		if (folder.length > 0 && !folder.endsWith('/')) folder += '/';
 
 		var nodes:Array<Dynamic> = [];
+		// Los scripts que usa además del suyo (sin la extensión).
+		var extensions:Array<String> = [];
 		for (node in xml.elements)
 		{
 			switch (node.name)
 			{
+				case 'use-extension', 'extension', 'ext':
+					if (att(node, 'script') != null)
+					{
+						var place:String = att(node, 'folder') != null ? att(node, 'folder') : 'data/scripts/';
+						extensions.push((place.endsWith('/') ? place : place + '/') + att(node, 'script'));
+					}
 				case 'high-memory', 'low-memory':
 					var quality:String = node.name == 'high-memory' ? 'high' : 'low';
 					for (child in node.elements) pushStageNode(nodes, child, folder, quality);
@@ -224,6 +232,7 @@ class CodenameData
 			startCamX: float(xml, 'startCamPosX'),
 			startCamY: float(xml, 'startCamPosY'),
 			name: att(xml, 'name'),
+			extensions: extensions,
 			nodes: nodes
 		};
 	}

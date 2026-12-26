@@ -6,11 +6,13 @@ import flixel.FlxSprite;
 import flixel.addons.display.FlxRuntimeShader;
 import flixel.math.FlxMath;
 import flixel.math.FlxPoint;
+import flixel.math.FlxPoint.FlxCallbackPoint;
 import flixel.text.FlxText;
 import flixel.util.FlxColor;
 import flux.psych.PsychModFileSystem;
 import flux.psych.PsychMods;
 import flux.psych.lua.PsychFields;
+import flux.psych.lua.PsychFields.PsychNoteView;
 import flux.psych.lua.PsychFields.PsychStaticView;
 import flux.psych.lua.PsychLuaPaths;
 import flux.psych.lua.PsychModchartSprite;
@@ -18,11 +20,13 @@ import flux.psych.lua.PsychPlay;
 import flux.psych.lua.PsychScripts;
 import flux.psych.scripts.PsychPaths;
 import flux.scripting.FluxScript;
+import funkin.data.song.SongData.SongNoteData;
 import funkin.play.character.BaseCharacter;
 import funkin.play.components.HealthIcon;
 import funkin.play.notes.NoteDirection;
 import funkin.play.notes.NoteSprite;
 import funkin.play.notes.StrumlineNote;
+import funkin.play.stage.Bopper;
 import openfl.filters.BitmapFilter;
 import openfl.filters.ShaderFilter;
 
@@ -89,10 +93,22 @@ class CodenameObjects
     script.set('__script__', script);
     // Lo de Psych que acá significa otra cosa.
     for (name in ['game', 'state']) script.set(name, CodenameGame.get());
+    // (`this` es el personaje en su script, y el juego en los demás: lo resuelve hscript-improved.)
+    (cast script : CodenameScript).unset('this');
     var owner:Null<BaseCharacter> = (cast script : CodenameScript).character;
-    script.set('this', owner == null ? (CodenameGame.get() : Dynamic) : owner);
-    for (name in ['tween', 'timer', 'wait', 'color', 'lerp', 'clamp', 'playSound', 'playMusic', 'addAnim', 'playAnim', 'screenCenter', 'controls', 'add',
-      'insert', 'remove']) script.set(name, name == 'add' || name == 'insert' || name == 'remove' || name == 'controls' ? CodenameGame.get().getMember(name) : null);
+    for (name in ['tween', 'timer', 'wait', 'color', 'lerp', 'clamp', 'playSound', 'playMusic', 'addAnim', 'playAnim', 'screenCenter'])
+      (cast script : CodenameScript).unset(name);
+    if (owner == null)
+    {
+      for (name in ['add', 'insert', 'remove', 'controls']) script.set(name, CodenameGame.get().getMember(name));
+    }
+    else
+    {
+      for (name in ['add', 'insert', 'remove', 'controls']) (cast script : CodenameScript).unset(name);
+    }
+    script.set('importScript', CodenameGame.get().getMember('importScript'));
+    // Estos cambian el game over y la pausa por otros scripts, que en el juego base no van.
+    for (name in ['GameOverSubstate', 'PauseSubState']) script.set(name, {script: ''});
     // Los objetos del escenario, por su nombre.
     for (name => sprite in CodenameGame.get().stageSprites())
     {
@@ -119,6 +135,7 @@ class CodenameObjects
       var sprite:CodenameSprite = new CodenameSprite(PsychMods.float(args[0], 0), PsychMods.float(args[1], 0), args[2]);
       return sprite;
     }
+    if (cls == flixel.addons.effects.FlxTrail) return flux.psych.scripts.PsychTrail.create(args, false);
     return null;
   }
 }
@@ -205,6 +222,14 @@ class CodenameText extends FlxText
  */
 class CodenameShader extends FlxRuntimeShader
 {
+  /**
+   * `FunkinShader.fromFile('nombre')`.
+   */
+  public static function fromFile(name:String):CodenameShader
+  {
+    return new CodenameShader(name);
+  }
+
   public function new(?name:String, ?_:Dynamic)
   {
     super(source(name, 'frag'), source(name, 'vert'));
@@ -267,7 +292,8 @@ class CodenameNames
       var shader:CodenameShader = cast obj;
       return Reflect.hasField(shader.data, field) ? shader.getValue(field) : PsychFields.UNHANDLED;
     }
-    if (Std.isOfType(obj, NoteSprite)) return noteField(cast obj, field);
+    if (Std.isOfType(obj, NoteSprite)) return noteField(obj, (cast obj : NoteSprite).noteData, field);
+    if (Std.isOfType(obj, PsychNoteView)) return noteField(obj, (cast obj : PsychNoteView).data, field);
     if (Std.isOfType(obj, BaseCharacter)) return characterField(cast obj, field);
     if (Std.isOfType(obj, HealthIcon)) return iconField(cast obj, field);
     if (Std.isOfType(obj, StrumlineNote)) return strumField(cast obj, field);
@@ -279,7 +305,7 @@ class CodenameNames
   public static function set(obj:Dynamic, field:String, value:Dynamic):Bool
   {
     if (Std.isOfType(obj, CodenameShader)) return (cast obj : CodenameShader).setValue(field, value);
-    if (Std.isOfType(obj, NoteSprite))
+    if (Std.isOfType(obj, NoteSprite) || Std.isOfType(obj, PsychNoteView))
     {
       switch (field)
       {
@@ -315,15 +341,13 @@ class CodenameNames
     return false;
   }
 
-  static function noteField(note:NoteSprite, field:String):Dynamic
+  static function noteField(note:Dynamic, data:Null<SongNoteData>, field:String):Dynamic
   {
     return switch (field)
     {
-      case 'strumID' | 'noteData': (note.noteData?.getDirection() ?? NoteDirection.LEFT : Int);
-      case 'noteType':
-        var kind:String = note.noteData?.kind ?? '';
-        kind == '' ? null : (kind == 'noanim' ? 'No Anim Note' : kind);
-      case 'strumLine': CodenameGame.get().line(note.noteData?.getMustHitNote() == true);
+      case 'strumID' | 'noteData': (data?.getDirection() ?? NoteDirection.LEFT : Int);
+      case 'noteType': CodenameScript.noteType(data);
+      case 'strumLine': CodenameGame.get().line(data?.getMustHitNote() == true);
       case 'avoid': PsychFields.get(note, 'ignoreNote');
       case 'earlyPressWindow' | 'latePressWindow': PsychFields.extra(note, field, 1.0);
       case 'extra':
@@ -443,6 +467,20 @@ class CodenameNames
     }
   }
 
+  /**
+   * `frameOffset`: lo que se corre el dibujo sin mover el objeto. En el juego base es parte de `offset`.
+   */
+  static function frameOffset(sprite:FlxSprite):FlxCallbackPoint
+  {
+    var point:Null<FlxCallbackPoint> = PsychFields.extra(sprite, 'frameOffset');
+    if (point != null) return point;
+    var x:Float = sprite.offset.x;
+    var y:Float = sprite.offset.y;
+    point = new FlxCallbackPoint(function(value:FlxPoint) sprite.offset.set(x + value.x * sprite.scale.x, y + value.y * sprite.scale.y));
+    PsychFields.setExtra(sprite, 'frameOffset', point);
+    return point;
+  }
+
   static function spriteField(sprite:FlxSprite, field:String):Dynamic
   {
     return switch (field)
@@ -451,6 +489,20 @@ class CodenameNames
         function(width:Float, height:Float, ?color:Int = 0xFFFFFFFF) return CodenameCoolUtil.makeSolid(sprite, width, height, color);
       case 'setUnstretchedGraphicSize': function(width:Int, height:Int, ?fill:Bool = true, ?maxScale:Float = 0)
           return CodenameCoolUtil.setUnstretchedGraphicSize(sprite, width, height, fill, maxScale);
+      case 'frameOffset': frameOffset(sprite);
+      // Los objetos del escenario.
+      case 'playAnim' if (Std.isOfType(sprite, Bopper)):
+        function(name:String, ?force:Bool, ?context:String, ?reversed:Bool = false, ?frame:Int = 0) {
+          (cast sprite : Bopper).playAnimation(name, force != false, context == 'LOCK', reversed == true);
+        };
+      case 'playAnim' if (!Std.isOfType(sprite, CodenameSprite) && !Std.isOfType(sprite, PsychModchartSprite)):
+        function(name:String, ?force:Bool, ?context:String, ?reversed:Bool = false, ?frame:Int = 0) {
+          if (sprite.animation?.exists(name) == true) sprite.animation.play(name, force != false, reversed == true, frame ?? 0);
+        };
+      case 'getAnimName': () -> sprite.animation?.name;
+      case 'hasAnim': function(name:String):Bool return sprite.animation?.exists(name) == true;
+      case 'isAnimFinished': () -> sprite.animation?.finished ?? true;
+      case 'stopAnim': function() sprite.animation?.stop();
       default: PsychFields.UNHANDLED;
     }
   }

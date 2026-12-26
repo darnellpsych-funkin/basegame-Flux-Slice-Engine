@@ -14,7 +14,8 @@ using StringTools;
  *
  * Un mod de Codename se ve primero como uno de Psych Engine: acá se dicen los JSON de Psych que tendría (sus charts,
  * personajes, escenarios y semanas), que se arman recién cuando se leen. De ahí en más lo lleva `flux.psych`, igual que a
- * los de Psych. Los scripts y lo que pasa durante la canción están en `CodenamePlay`.
+ * los de Psych. Los scripts están en `CodenameScript`, y lo que pasa durante la
+ * canción, en `CodenameGame` y `CodenameLine`.
  */
 class CodenameMods
 {
@@ -148,8 +149,8 @@ class CodenameMods
    */
   static function chart(fs:PsychModFileSystem, mod:PsychMod, id:String, song:CodenameSong, path:String):Dynamic
   {
-    var data:Dynamic = PsychMods.parseJson(fs.readText(path));
-    if (data == null || !Std.isOfType(data.strumLines, Array)) return null;
+    var data:Dynamic = CodenameCharts.normalize(PsychMods.parseJson(fs.readText(path)));
+    if (data == null) return null;
     var lines:Array<Dynamic> = data.strumLines;
     // Las voces que no son ni del jugador ni del oponente.
     var extraVocals:Array<String> = [];

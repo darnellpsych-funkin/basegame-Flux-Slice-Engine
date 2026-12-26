@@ -162,6 +162,13 @@ class CodenameScript extends FluxHScriptImproved
     }
 
     named('data/stages', stages);
+    for (stage in stages)
+    {
+      var extensions:Dynamic = fs.hasPsychStage(stage) ? fs.stageJson(stage)?.codename?.extensions : null;
+      if (!Std.isOfType(extensions, Array)) continue;
+      for (path in (extensions : Array<Dynamic>))
+        named(haxe.io.Path.directory(Std.string(path)), [haxe.io.Path.withoutDirectory(Std.string(path))]);
+    }
     var song = mod.codename.get(songId);
     if (song != null) all('${song.path}/scripts');
     all(mod.file('songs'));
@@ -245,6 +252,11 @@ class CodenameScript extends FluxHScriptImproved
     var event:Dynamic = eventFor(name, args ?? []);
     super.call(renamed, [event]);
     if (name == 'onCountdownTick') CodenameGame.get().countdownSprite(event);
+    // El personaje con el que muere el jugador.
+    if (name == 'onGameOver' && event.deathCharID != null)
+    {
+      flux.psych.lua.PsychStatics.resolveClass('GameOverSubstate').setMember('characterName', Std.string(event.deathCharID));
+    }
     return event.cancelled == true ? PsychLuaUtils.Function_Stop : null;
   }
 
@@ -268,7 +280,16 @@ class CodenameScript extends FluxHScriptImproved
           {swagCounter: args[1], volume: 0.6, soundPath: null, spritePath: null, scale: 1.0, antialiasing: true, sprite: null, spriteTween: null};
         case 'onGameOver':
           var player = PsychPlay.instance?.boyfriend;
-          {character: player, isPlayer: true, x: player?.x ?? 0.0, y: player?.y ?? 0.0};
+          {
+            character: player,
+            isPlayer: true,
+            x: player?.x ?? 0.0,
+            y: player?.y ?? 0.0,
+            deathCharID: null,
+            gameOverSong: 'gameOver',
+            lossSFX: 'gameOverSFX',
+            retrySFX: 'gameOverEnd'
+          };
         default: {};
       });
   }
@@ -296,6 +317,31 @@ class CodenameScript extends FluxHScriptImproved
       script.callDirect(name, [event]);
     }
     return found;
+  }
+
+  /**
+   * Un aviso de un personaje a sus scripts (`PsychCharacter.announce`): `false` si uno lo canceló.
+   */
+  public static function characterEvent(character:BaseCharacter, name:String, fields:Dynamic):Bool
+  {
+    var event:Dynamic = null;
+    for (script in running())
+    {
+      if (script.character != character || script.getFunction(name) == null) continue;
+      if (event == null) event = makeEvent(fields);
+      script.callDirect(name, [event]);
+    }
+    return event == null || event.cancelled != true;
+  }
+
+  /**
+   * Saca una variable que ya tenía el script: vuelve a ser lo que se llame así en el juego.
+   */
+  public function unset(name:String):Void
+  {
+    if (interp == null) return;
+    interp.variables.remove(name);
+    @:privateAccess interp.varLocationCache.remove(name);
   }
 
   function callDirect(name:String, args:Array<Dynamic>):Dynamic
@@ -357,6 +403,7 @@ class CodenameScript extends FluxHScriptImproved
     }
     if (player && event.healthGain != gain) PsychNotes.setNoteField(data, hit.note, 'hitHealth', event.healthGain);
     else if (!player && event.healthGain != 0) play.health += PsychMods.float(event.healthGain, 0);
+    if (event.enableCamZooming != true) PsychNotes.setNoteField(data, hit.note, 'enableCamZooming', false);
     if (event.showSplash != true) hit.doesNotesplash = false;
     if (event.countScore != true) hit.score = 0;
     if (event.animCancelled == true) PsychNotes.setNoteField(data, hit.note, 'noAnimation', true);
@@ -394,17 +441,7 @@ class CodenameScript extends FluxHScriptImproved
   public static function silentHit(line:CodenameLine, note:CodenameSilentNote, suffix:String, quiet:Bool):Dynamic
   {
     var event:Dynamic = makeEvent({
-      // En el juego base esa nota no existe: lleva solo sus datos.
-      note: {
-        strumTime: note.time,
-        sustainLength: note.length,
-        strumID: note.direction,
-        noteData: note.direction,
-        noteType: note.type,
-        strumLine: line,
-        isSustainNote: false,
-        mustPress: false
-      },
+      note: note.view,
       noteType: note.type,
       direction: note.direction,
       player: false,
@@ -490,24 +527,53 @@ class CodenameScript extends FluxHScriptImproved
   {
     var data:Null<SongNoteData> = note.noteData;
     if (currentMod() == null || data == null) return;
+    var type:Null<String> = noteType(data);
+    // Un tipo de nota puede traer su propia imagen, con su nombre.
+    var own:Null<String> = type == null ? null : 'game/notes/$type';
+    if (own != null && PsychModFileSystem.current?.rawImage(currentMod().file('images/$own')) == null) own = null;
     var event:Dynamic = makeEvent({
       note: note,
       strumID: (data.getDirection() : Int),
-      strumLineID: data.getMustHitNote() ? 1 : 0,
-      noteType: noteType(data),
-      noteSprite: '',
+      strumLineID: CodenameGame.get().line(data.getMustHitNote()).index,
+      noteType: type,
+      mustHit: data.getMustHitNote(),
+      noteSprite: own ?? DEFAULT_NOTES,
       noteScale: 0.7,
       animSuffix: ''
     });
     dispatch('onNoteCreation', event);
     if (event.animSuffix != null && event.animSuffix != '') PsychNotes.setNoteField(data, note, 'animSuffix', event.animSuffix);
+    if (event.cancelled != true)
+    {
+      if (event.noteSprite != null && event.noteSprite != DEFAULT_NOTES) PsychNotes.setNoteField(data, note, 'texture', Std.string(event.noteSprite));
+      var scale:Float = PsychMods.float(event.noteScale, 0.7) / 0.7;
+      if (scale != 1)
+      {
+        note.scale.scale(scale, scale);
+        note.updateHitbox();
+      }
+    }
     dispatch('onPostNoteCreation', event);
   }
 
-  static function noteType(data:SongNoteData):Null<String>
+  /**
+   * La imagen de las flechas de siempre en Codename.
+   */
+  public static inline final DEFAULT_NOTES:String = 'game/notes/default';
+
+  /**
+   * El tipo de una nota con su nombre de Codename, o `null` si es de las comunes.
+   */
+  public static function noteType(data:Null<SongNoteData>):Null<String>
   {
-    var kind:String = data.kind ?? '';
-    return kind == '' ? null : (kind == 'noanim' ? 'No Anim Note' : kind);
+    var kind:String = data?.kind ?? '';
+    return switch (kind)
+    {
+      case '': null;
+      case 'noanim' | 'No Animation': 'No Anim Note';
+      case 'Alt Animation': 'Alt Anim Note';
+      default: kind;
+    }
   }
 
   static function rating(judgement:String):String

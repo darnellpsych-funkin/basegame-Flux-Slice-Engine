@@ -483,6 +483,9 @@ class PsychPlay
     setStrumDefaults();
     startedCountdown = true;
     setOnScripts('startedCountdown', true);
+    #if (FEATURE_PSYCH_MODS && sys && HSCRIPT_IMPROVED_ALLOWED)
+    if (flux.codename.CodenameGame.active()) flux.codename.CodenameGame.get().strumsCreated();
+    #end
     callOnScripts('onCountdownStarted');
     if (createPostPending)
     {
@@ -1293,10 +1296,10 @@ class PsychPlay
   {
     var note = event.note;
     if (note == null || note.noteData == null) return;
-    PsychNotes.noteIncoming(note);
     #if (FEATURE_PSYCH_MODS && sys && HSCRIPT_IMPROVED_ALLOWED)
     flux.codename.CodenameScript.noteCreated(note);
     #end
+    PsychNotes.noteIncoming(note);
     var lane:Int = note.noteData.getDirection();
     var kind:String = note.noteData.kind ?? '';
     if (kind == 'noanim') kind = 'No Animation';

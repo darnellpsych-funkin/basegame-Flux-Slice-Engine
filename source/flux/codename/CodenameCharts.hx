@@ -3,6 +3,8 @@ package flux.codename;
 #if (FEATURE_PSYCH_MODS && sys)
 import flux.psych.PsychMods;
 
+using StringTools;
+
 /**
  * Flux Slice: un chart de Codename Engine (`songs/<canción>/charts/<dificultad>.json` y `meta.json`) como uno de Psych
  * Engine 1.0, que es lo que después convierte `PsychConvert`.
@@ -19,6 +21,113 @@ class CodenameCharts
 
   public static inline final PLAYER:Int = 1;
   public static inline final ADDITIONAL:Int = 2;
+
+  /**
+   * El chart de una carpeta de Codename, que también puede ser del formato viejo de FNF o de Psych: Codename los abre igual,
+   * con una `strumLine` para cada lado y la de GF. `null` si no se entiende (los de V-Slice, Codename tampoco los abre).
+   */
+  public static function normalize(data:Dynamic):Dynamic
+  {
+    if (data == null) return null;
+    if (Std.isOfType(data.strumLines, Array))
+    {
+      // Los más viejos tienen un número en lugar del nombre del evento.
+      if (Std.isOfType(data.events, Array))
+      {
+        for (event in (data.events : Array<Dynamic>))
+          if (event != null && event.name == null && event.type != null) event.name = OLD_EVENTS.get(Std.int(PsychMods.float(event.type)));
+      }
+      return data;
+    }
+
+    var song:Dynamic = data.song != null && !Std.isOfType(data.song, String) ? data.song : data;
+    if (!Std.isOfType(song.notes, Array)) return null;
+    // En los de Psych 1.0 el carril dice de quién es la nota; en los de antes, de quién es la sección.
+    var direct:Bool = PsychMods.string(song.format, '').startsWith('psych_v1');
+    var opponent:String = PsychMods.string(song.player2, 'dad');
+    var girlfriend:String = PsychMods.string(song.gf, PsychMods.string(song.gfVersion, PsychMods.string(song.player3, 'gf')));
+    var lines:Array<Dynamic> = [
+      {characters: [opponent], type: OPPONENT, position: opponent.startsWith('gf') ? 'girlfriend' : 'dad', notes: []},
+      {characters: [PsychMods.string(song.player1, 'bf')], type: PLAYER, position: 'boyfriend', notes: []}
+    ];
+    if (!opponent.startsWith('gf') && girlfriend != 'none' && girlfriend != '')
+    {
+      lines.push({characters: [girlfriend], type: ADDITIONAL, position: 'girlfriend', notes: [], visible: false});
+    }
+
+    var types:Array<String> = [];
+    var old:Array<Dynamic> = Std.isOfType(song.noteTypes, Array) ? song.noteTypes : [];
+    function typeOf(name:Null<String>):Int
+    {
+      if (name == null || name.trim() == '' || name == 'Default Note') return 0;
+      if (!types.contains(name)) types.push(name);
+      return types.indexOf(name) + 1;
+    }
+
+    var events:Array<Dynamic> = [];
+    var bpm:Float = PsychMods.float(song.bpm, 100);
+    if (bpm <= 0) bpm = 100;
+    var firstBpm:Float = bpm;
+    var beats:Float = PsychMods.float(song.beatsPerMeasure, 4);
+    var time:Float = 0;
+    var player:Bool = false;
+    var alt:Bool = false;
+    for (section in (song.notes : Array<Dynamic>))
+    {
+      if (section == null)
+      {
+        time += 60000 / bpm * beats;
+        continue;
+      }
+      var must:Bool = section.mustHitSection == true;
+      if (must != player)
+      {
+        player = must;
+        events.push({name: 'Camera Movement', time: time, params: [must ? 1 : 0]});
+      }
+      if ((section.altAnim == true) != alt)
+      {
+        alt = section.altAnim == true;
+        events.push({name: 'Alt Animation Toggle', time: time, params: ([alt, false, 0] : Array<Dynamic>)});
+      }
+      if (Std.isOfType(section.sectionNotes, Array))
+      {
+        for (note in (section.sectionNotes : Array<Dynamic>))
+        {
+          var lane:Int = note == null ? -1 : Std.int(PsychMods.float(note[1], -1));
+          if (lane < 0) continue;
+          var type:Int = 0;
+          if (Std.isOfType(note[3], String)) type = typeOf(note[3]);
+          else if (old.length > 0) type = typeOf(old[(note[3] == null ? Std.int(lane / 8) : Std.int(PsychMods.float(note[3], 0))) - 1]);
+          var mine:Bool = direct ? lane % 8 < 4 : (lane % 8 >= 4 ? !must : must);
+          (lines[mine ? 1 : 0].notes : Array<Dynamic>).push({time: PsychMods.float(note[0], 0), id: lane % 4, sLen: PsychMods.float(note[2], 0), type: type});
+        }
+      }
+      if (section.changeBPM == true && PsychMods.float(section.bpm, bpm) > 0 && PsychMods.float(section.bpm, bpm) != bpm)
+      {
+        bpm = PsychMods.float(section.bpm, bpm);
+        events.push({name: 'BPM Change', time: time, params: [bpm]});
+      }
+      time += 60000 / bpm * PsychMods.float(section.sectionBeats, beats);
+    }
+
+    return {
+      codenameChart: true,
+      strumLines: lines,
+      noteTypes: types,
+      events: events,
+      stage: PsychMods.string(song.stage, 'stage'),
+      scrollSpeed: PsychMods.float(song.speed, 2),
+      meta: {bpm: firstBpm, needsVoices: song.needsVoices != false}
+    };
+  }
+
+  static final OLD_EVENTS:Map<Int, String> = [
+    -1 => 'HScript Call',
+    1 => 'Camera Movement',
+    2 => 'BPM Change',
+    3 => 'Alt Animation Toggle'
+  ];
 
   /**
    * @param chart el chart

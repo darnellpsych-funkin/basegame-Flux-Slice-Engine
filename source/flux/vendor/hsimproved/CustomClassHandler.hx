@@ -58,7 +58,7 @@ class CustomClassHandler implements IHScriptCustomConstructor implements IHScrip
 		__interp.customClasses = ogInterp.customClasses;
 
 		for(f => v in ogInterp.variables) 
-			if(!__interp.variables.exists(f))
+			if(f != 'this' && !__interp.variables.exists(f)) // Flux: `this` del script no es el de la clase
 				__interp.variables.set(f, v);
 
 		for(i => e in fields.copy()) {

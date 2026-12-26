@@ -10,6 +10,7 @@ import flixel.util.FlxColor;
 import flux.codename.CodenameLine.CodenameList;
 import flux.codename.CodenameObjects.CodenameCoolUtil;
 import flux.input.FluxInput;
+import flux.psych.PsychCharacter;
 import flux.psych.PsychModFileSystem;
 import flux.psych.PsychMods;
 import flux.psych.lua.PsychFields;
@@ -18,6 +19,7 @@ import flux.psych.lua.PsychLua.PsychLuaCallbacks;
 import flux.psych.lua.PsychPlay;
 import flux.psych.lua.PsychScripts;
 import funkin.play.PlayState;
+import funkin.play.PlayStatePlaylist;
 
 /**
  * Flux Slice: el `PlayState` de Codename Engine para los scripts de sus mods, sobre el juego base.
@@ -54,7 +56,7 @@ class CodenameGame extends PsychStaticView
     'camZoomLerpMult', 'missesTxt', 'accuracyTxt', 'doIconBop', 'muteVocalsOnMiss', 'canDie', 'canDadDie', 'canAccessDebugMenus', 'scripts', 'stage',
     'introLength', 'introSprites', 'introSounds', 'executeEvent', 'gameOver', 'curMeasure', 'curBeatFloat', 'curStepFloat', 'curMeasureFloat', 'songPos',
     'hitWindow', 'noteTypesArray', 'downscroll', 'curSong', 'curSongID', 'importScript', 'disableScript', 'persistentUpdate', 'persistentDraw', 'lerp',
-    'generatedMusic', 'updateIconPositions', 'updateRatingStuff', 'splashHandler', 'detailsText', 'gfSpeed', 'ghostTapping', 'botplay', 'state'
+    'playCutscenes', 'seenCutscene', 'graphicCache', 'smoothTransitionData', 'gameOverSong', 'lossSFX', 'retrySFX', 'generatedMusic', 'updateIconPositions', 'updateRatingStuff', 'splashHandler', 'detailsText', 'gfSpeed', 'ghostTapping', 'botplay', 'state'
   ];
 
   /**
@@ -77,6 +79,7 @@ class CodenameGame extends PsychStaticView
   public static function reset():Void
   {
     current = null;
+    PsychCharacter.announce = null;
   }
 
   function new()
@@ -100,6 +103,7 @@ class CodenameGame extends PsychStaticView
     {
       if (event.name == 'Camera Movement' && PsychMods.float(event.time, 0) < 10) cameraLine = lineIndex(event, 0);
     }
+    PsychCharacter.announce = CodenameScript.characterEvent;
   }
 
   /**
@@ -210,6 +214,11 @@ class CodenameGame extends PsychStaticView
       case 'executeEvent': executeEvent;
       case 'gameOver': function(?_:Dynamic) play.health = 0;
       case 'lerp': function(from:Float, to:Float, ratio:Float, ?_:Bool):Float return CodenameCoolUtil.fpsLerp(from, to, ratio);
+      case 'playCutscenes': value(field, PlayStatePlaylist.isStoryMode);
+      case 'seenCutscene': value(field, false);
+      case 'smoothTransitionData': null;
+      // (El juego base ya guarda las imágenes.)
+      case 'graphicCache': {cache: function(_:Dynamic) {}, cacheGraphic: function(_:Dynamic) {}};
       case 'updateIconPositions' | 'updateRatingStuff': function() {};
       case 'splashHandler': play.getMember('grpNoteSplashes');
       case 'importScript': importScript;
@@ -244,6 +253,8 @@ class CodenameGame extends PsychStaticView
         values.set(field, value);
         // Sin cuenta regresiva, la canción empieza enseguida.
         if (PsychMods.float(value, 5) <= 0) PsychPlay.variables.set('skipCountdown', true);
+      case 'gfSpeed':
+        play.setMember(field, value);
       case 'strumLines' | 'playerStrums' | 'cpuStrums' | 'SONG' | 'stage' | 'maxHealth' | 'scripts' | 'curSong':
         // En el juego base no se cambian.
       default:
@@ -273,7 +284,7 @@ class CodenameGame extends PsychStaticView
     {
       for (other in source.charts) path = path ?? other;
     }
-    var song:Dynamic = fs.readJson(path) ?? {};
+    var song:Dynamic = CodenameCharts.normalize(fs.readJson(path)) ?? {};
     var meta:Dynamic = song.meta ?? {};
     var file:Dynamic = fs.readJson(source.meta);
     if (file != null)
@@ -333,16 +344,27 @@ class CodenameGame extends PsychStaticView
     return stageView().stageSprites;
   }
 
-  function importScript(path:String):Bool
+  /**
+   * `importScript('data/scripts/algo')`: carga otro script del mod y lo devuelve (`script.get('variable')`), o `null`.
+   */
+  function importScript(path:String):Dynamic
   {
     var play:Null<PsychPlay> = PsychPlay.instance;
-    if (play == null) return false;
-    for (name in [path, '$path.hx'])
+    // (Lo de las flechas pixeladas ya lo hace el juego.)
+    if (play == null || path == CodenameStages.PIXEL) return null;
+    for (name in [path, '$path.hx', '$path.hxs', '$path.hscript', '$path.hsc'])
     {
       var file:Null<String> = PsychScripts.findModFile(name);
-      if (file != null && !play.isRunning(file)) return play.initHScript(file);
+      if (file == null) continue;
+      if (!play.isRunning(file)) play.initHScript(file);
+      for (script in play.hscriptArray)
+      {
+        if (script.origin == file && script.active) return script;
+      }
+      return null;
     }
-    return false;
+    play.addTextToDebug('importScript: no existe "$path"', flixel.util.FlxColor.YELLOW);
+    return null;
   }
 
   /**
@@ -356,6 +378,36 @@ class CodenameGame extends PsychStaticView
   //
   // Lo que pasa en la canción
   //
+
+  /**
+   * `onStrumCreation` y `onPostStrumCreation`: en Codename las flechas se crean al empezar la cuenta regresiva, y ahí los scripts
+   * les cambian la imagen (`event.sprite`).
+   */
+  public function strumsCreated():Void
+  {
+    for (line in lines)
+    {
+      if (line.role != 'bf' && line.role != 'dad') continue;
+      var strums:Array<Dynamic> = line.strums();
+      for (i in 0...strums.length)
+      {
+        var event:Dynamic = CodenameScript.makeEvent({
+          strum: strums[i],
+          player: line.index,
+          strumID: i,
+          animPrefix: ['left', 'down', 'up', 'right'][i % 4],
+          sprite: CodenameScript.DEFAULT_NOTES
+        });
+        event.cancelAnimation = event.preventAnimation = function() {};
+        CodenameScript.dispatch('onStrumCreation', event);
+        if (event.cancelled != true && event.sprite != null && event.sprite != CodenameScript.DEFAULT_NOTES)
+        {
+          flux.scripting.FluxFields.set(strums[i], 'texture', Std.string(event.sprite));
+        }
+        CodenameScript.dispatch('onPostStrumCreation', event);
+      }
+    }
+  }
 
   /**
    * En cada cuadro: los eventos del chart y las notas que no tienen flechas.

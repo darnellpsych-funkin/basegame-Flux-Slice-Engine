@@ -569,6 +569,8 @@ class PsychModFileSystem extends SysZipFileSystem
       if (!rawExists(aliasPath)) addAlias(aliasPath, join(iconsPath, file));
     }
 
+    addAtlases(join(mod.path, 'images'));
+
     // Imágenes de dificultades de Psych (`images/menudifficulties/<dificultad>.png`) para Freeplay y Story Mode.
     var difficultiesPath:String = join(mod.path, 'images/menudifficulties');
     for (file in rawList(difficultiesPath))
@@ -580,6 +582,26 @@ class PsychModFileSystem extends SysZipFileSystem
       {
         var aliasPath:String = join(mod.path, target);
         if (!super.exists(aliasPath)) addAlias(aliasPath, join(difficultiesPath, file));
+      }
+    }
+  }
+
+  /**
+   * Las hojas de sprites `.txt` y `.json` de una carpeta, como `.xml` (`PsychAtlas`).
+   */
+  function addAtlases(folder:String):Void
+  {
+    for (file in rawList(folder))
+    {
+      var path:String = join(folder, file);
+      var extension:String = Path.extension(file).toLowerCase();
+      var base:String = Path.withoutExtension(path);
+      // (`spritemap1.json` es de los atlas de Adobe Animate.)
+      if (extension == '' && rawIsDirectory(path)) addAtlases(path);
+      else if ((extension == 'txt' || extension == 'json') && !file.startsWith('spritemap') && !rawExists('$base.xml') && rawImage(base) != null)
+      {
+        addGenerated('$base.xml', 'los cuadros de "$file"',
+          () -> extension == 'txt' ? PsychAtlas.fromPacker(readText(path)) : PsychAtlas.fromAseprite(readJson(path)));
       }
     }
   }

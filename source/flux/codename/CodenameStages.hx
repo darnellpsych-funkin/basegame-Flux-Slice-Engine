@@ -16,6 +16,11 @@ using StringTools;
  */
 class CodenameStages
 {
+  /**
+   * El script de Codename que hace pixeladas las flechas y lo demás. Acá eso ya lo tiene el juego: no hace falta correrlo.
+   */
+  public static inline final PIXEL:String = 'data/scripts/pixel';
+
   public static function toPsych(fs:PsychModFileSystem, mod:PsychMod, data:Dynamic):Dynamic
   {
     if (data == null) return null;
@@ -83,11 +88,13 @@ class CodenameStages
       Reflect.setField(spots, name, spot);
     }
 
+    var extensions:Array<String> = data.extensions;
+    var pixel:Bool = extensions.contains(PIXEL);
     return {
       directory: '',
       defaultZoom: data.zoom,
-      isPixelStage: false,
-      stageUI: 'normal',
+      isPixelStage: pixel,
+      stageUI: pixel ? 'pixel' : 'normal',
       boyfriend: place('boyfriend'),
       girlfriend: place('girlfriend'),
       opponent: place('dad'),
@@ -102,6 +109,7 @@ class CodenameStages
         gf: extra('girlfriend'),
         dad: extra('dad'),
         spots: spots,
+        extensions: [for (extension in extensions) if (extension != PIXEL) extension],
         start: (data.startCamX == null && data.startCamY == null) ? null : [data.startCamX ?? 0, data.startCamY ?? 0]
       }
     };
