@@ -23,6 +23,16 @@ class NoteStyleRegistry extends BaseRegistry<NoteStyle, NoteStyleData, NoteStyle
     super('NOTESTYLE', 'notestyles', NOTE_STYLE_DATA_VERSION_RULE);
   }
 
+  #if (FEATURE_PSYCH_MODS && sys)
+  /**
+   * Flux Slice: los estilos con las flechas de los mods de Psych se arman cuando alguien los pide.
+   */
+  override public function fetchEntry(id:String, ?params:NoteStyleEntryParams):Null<NoteStyle>
+  {
+    return flux.psych.PsychNoteStyle.fetch(id) ?? super.fetchEntry(id, params);
+  }
+  #end
+
   public function fetchDefault():NoteStyle
   {
     var notestyle:Null<NoteStyle> = fetchEntry(Constants.DEFAULT_NOTE_STYLE);

@@ -1229,6 +1229,8 @@ class Project extends HXProject
     addHaxeMacro("include('flux', true, ['flux.vendor', 'flux.vendor.*'])");
     configureFluxLanguages();
     configureFoxLite();
+    // Mod shaders which don't compile are fixed (phones are stricter than PCs) instead of closing the game.
+    addHaxeMacro("addMetadata('@:build(flux.shaders.FluxShaderMacro.build())', 'flixel.addons.display.FlxRuntimeShader')");
 
     if (isMobile())
     {

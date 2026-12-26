@@ -238,7 +238,7 @@ class PsychConvert
     metadata.playData.difficulties = difficulties;
     metadata.playData.characters = new SongCharacterData(player, girlfriend, opponent, '', [], opponentVocals, playerVocals);
     metadata.playData.stage = stageId;
-    metadata.playData.noteStyle = pixel ? 'pixel' : 'funkin';
+    metadata.playData.noteStyle = PsychNoteStyle.forSong(fs, mod, main, pixel) ?? (pixel ? 'pixel' : Constants.DEFAULT_NOTE_STYLE);
     metadata.playData.previewStart = Constants.DEFAULT_PREVIEW_START_TIME;
     metadata.playData.previewEnd = Constants.DEFAULT_PREVIEW_END_TIME;
     for (difficulty in difficulties)
@@ -532,11 +532,20 @@ class PsychConvert
       psych: {
         position: PsychMods.floats(json.position, [0, 0]),
         camera: PsychMods.floats(json.camera_position, [0, 0]),
-        healthbar: PsychMods.color(json.healthbar_colors, '#A1A1A1'),
+        healthbar: healthbarColor(json.healthbar_colors),
         vocals: PsychMods.string(json.vocals_file, '')
       }
     };
     return haxe.Json.stringify(data, null, '  ');
+  }
+
+  /**
+   * El color de la barra de vida, en rojo, verde y azul (0 a 255).
+   */
+  static function healthbarColor(value:Dynamic):Array<Int>
+  {
+    var color:Int = Std.parseInt('0x' + PsychMods.color(value, '#A1A1A1').substr(1)) ?? 0xA1A1A1;
+    return [(color >> 16) & 255, (color >> 8) & 255, color & 255];
   }
 
   /**

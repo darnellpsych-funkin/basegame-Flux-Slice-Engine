@@ -755,6 +755,12 @@ class PlayState extends MusicBeatSubState
 
     // Apply parameters.
     currentSong = params.targetSong ?? throw 'targetSong should not be null';
+
+    #if (FEATURE_PSYCH_MODS && sys)
+    // Flux Slice: las canciones de los mods de Psych se ven como en Psych (`overrideMusic`: es una prueba del editor).
+    flux.psych.PsychView.enter(currentSong.id, params.overrideMusic ?? false);
+    #end
+
     if (params.targetDifficulty != null) currentDifficulty = params.targetDifficulty;
     previousDifficulty = currentDifficulty;
     if (params.targetVariation != null) currentVariation = params.targetVariation;
@@ -904,7 +910,8 @@ class PlayState extends MusicBeatSubState
       addHitbox(false);
       if (hitbox != null)
       {
-        hitbox.isPixel = currentChart.noteStyle == 'pixel';
+        // Flux Slice: un mod de Psych puede traer sus propias flechas pixeladas.
+        hitbox.isPixel = #if (FEATURE_PSYCH_MODS && sys) flux.psych.PsychNoteStyle.isPixel(currentChart.noteStyle) #else currentChart.noteStyle == 'pixel' #end;
 
         if (Preferences.controlsScheme == FunkinHitboxControlSchemes.Arrows)
         {
@@ -1972,6 +1979,10 @@ class PlayState extends MusicBeatSubState
     #end
 
     super.destroy();
+
+    #if (FEATURE_PSYCH_MODS && sys)
+    flux.psych.PsychView.leave();
+    #end
   }
 
   override public function initConsoleHelpers():Void
@@ -2301,6 +2312,10 @@ class PlayState extends MusicBeatSubState
     }
     #end
 
+    #if (FEATURE_PSYCH_MODS && sys)
+    flux.psych.PsychView.placeArrows(this);
+    #end
+
     playerStrumline.fadeInArrows();
     opponentStrumline.fadeInArrows();
   }
@@ -2326,7 +2341,7 @@ class PlayState extends MusicBeatSubState
 
     playerStrumline.x = (FlxG.width - playerStrumline.width) / 2 + Constants.STRUMLINE_X_OFFSET;
     playerStrumline.y = (FlxG.height - playerStrumline.height) * 0.95 - Constants.STRUMLINE_Y_OFFSET;
-    if (currentChart?.noteStyle != 'pixel')
+    if (#if (FEATURE_PSYCH_MODS && sys) !flux.psych.PsychNoteStyle.isPixel(currentChart?.noteStyle) #else currentChart?.noteStyle != 'pixel' #end)
     {
       #if android playerStrumline.y += 10; #end
     }
@@ -2374,7 +2389,9 @@ class PlayState extends MusicBeatSubState
     pauseButton.scale.set(0.8, 0.8);
     pauseButton.updateHitbox();
     pauseButton.animation.play('idle');
-    pauseButton.setPosition((FlxG.width - pauseButton.width) - 35, 35);
+    // Flux Slice: con las flechas donde las pone Psych, el botón va más al borde para no taparlas.
+    final pauseMargin:Float = #if (FEATURE_PSYCH_MODS && sys) flux.psych.PsychView.active ? 8 : #end 35;
+    pauseButton.setPosition((FlxG.width - pauseButton.width) - pauseMargin, 35);
     if (camControls != null) pauseButton.cameras = [camControls];
 
     pauseCircle.scale.set(0.84, 0.8);

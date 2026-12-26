@@ -125,6 +125,13 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     {
       flux.input.FluxInput.ghostTapping = value;
     }, flux.input.FluxInput.ghostTapping);
+    #if (FEATURE_PSYCH_MODS && sys)
+    createPrefItemCheckbox('Psych Mods View', 'Si está activado, los mods de Psych Engine se ven en 16:9 y con las flechas donde las pone Psych.',
+      function(value:Bool):Void
+      {
+        flux.psych.PsychView.enabled = value;
+      }, flux.psych.PsychView.enabled);
+    #end
     createPrefItemPercentage('Strumline Background', 'Show a semi-transparent background behind the strumline.', function(value:Int):Void
     {
       Preferences.strumlineBackgroundOpacity = value;
