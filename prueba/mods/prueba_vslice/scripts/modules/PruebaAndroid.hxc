@@ -1,0 +1,32 @@
+import funkin.data.song.SongRegistry;
+import funkin.modding.module.Module;
+import funkin.ui.transition.LoadingState;
+
+class PruebaAndroid extends Module
+{
+	var paso:Int = 0;
+	var tiempo:Float = 0;
+
+	public function new()
+	{
+		super('PruebaAndroid', 1);
+	}
+
+	override function onUpdate(event)
+	{
+		super.onUpdate(event);
+		tiempo += event.elapsed;
+		if (paso == 0 && tiempo > 3)
+		{
+			paso = 1;
+			trace('[prueba] voy a la cancion');
+			LoadingState.loadPlayState({targetSong: SongRegistry.instance.fetchEntry('fresh'), targetDifficulty: 'hard', targetVariation: 'default', botPlayMode: true}, true);
+		}
+	}
+
+	override function onSongStart(event)
+	{
+		super.onSongStart(event);
+		trace('[prueba] empezo la cancion');
+	}
+}

@@ -1,0 +1,5 @@
+function onCreatePost()
+	var n = 1;
+	n += 41;
+	debugPrint("luaj funciona: " .. n)
+end
