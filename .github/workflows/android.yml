@@ -6,11 +6,6 @@ name: Android
 
 on:
   workflow_dispatch:
-    inputs:
-      etiqueta:
-        description: 'Nombre del release (si ya hay uno en borrador con ese nombre, se reemplazan sus archivos)'
-        type: string
-        default: ''
   push:
     branches: [ android ]
 
@@ -207,6 +202,4 @@ jobs:
       - name: Release en borrador
         env:
           GH_TOKEN: ${{ github.token }}
-          ETIQUETA: ${{ inputs.etiqueta }}
-        run: |
-          bash .github/android/publicar.sh salida "${ETIQUETA:-android-$(date +%Y-%m-%d)}"
+        run: bash .github/android/publicar.sh salida
