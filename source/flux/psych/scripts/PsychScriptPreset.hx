@@ -76,9 +76,19 @@ class PsychScriptPreset
     flux.scripting.FluxFields.getter = PsychFields.get;
     flux.scripting.FluxFields.setter = PsychFields.set;
     flux.scripting.FluxFields.parentFields = function(parent:Dynamic):Null<Array<String>> {
+      #if (FEATURE_PSYCH_MODS && sys && HSCRIPT_IMPROVED_ALLOWED)
+      if (Std.isOfType(parent, flux.codename.CodenameGame)) return (parent : flux.codename.CodenameGame).memberNames();
+      if (Std.isOfType(parent, funkin.play.character.BaseCharacter)) return flux.codename.CodenameObjects.CodenameNames.characterNames(parent);
+      #end
       return Std.isOfType(parent, PsychPlay) ? (parent : PsychPlay).memberNames() : null;
     };
-    flux.scripting.FluxFields.creator = PsychScriptObjects.create;
+    flux.scripting.FluxFields.creator = function(cls:Dynamic, args:Array<Dynamic>):Dynamic {
+      #if (FEATURE_PSYCH_MODS && sys && HSCRIPT_IMPROVED_ALLOWED)
+      var made:Dynamic = flux.codename.CodenameGame.active() ? flux.codename.CodenameObjects.create(cls, args) : null;
+      if (made != null) return made;
+      #end
+      return PsychScriptObjects.create(cls, args);
+    };
 
     // Los `print(...)` de los lenguajes de `source/flux/langs`.
     flux.scripting.FluxLangScript.printHandler = function(script:FluxScript, text:String) {
@@ -125,6 +135,10 @@ class PsychScriptPreset
   public static function resolveImport(path:String):Dynamic
   {
     if (path == null) return null;
+    #if (FEATURE_PSYCH_MODS && sys && HSCRIPT_IMPROVED_ALLOWED)
+    var codename:Dynamic = flux.codename.CodenameGame.active() ? flux.codename.CodenameObjects.resolveImport(path) : null;
+    if (codename != null) return codename;
+    #end
     switch (path)
     {
       // Abstracts y enums de Flixel/OpenFL

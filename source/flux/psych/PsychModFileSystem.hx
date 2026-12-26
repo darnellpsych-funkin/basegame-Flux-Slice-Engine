@@ -45,6 +45,10 @@ class PsychModFileSystem extends SysZipFileSystem
   var virtualDirs:Map<String, Array<String>> = [];
   var generated:Map<String, Bytes> = [];
 
+  // Los archivos de Psych que tendrían los mods de otros engines (`addSource`).
+  var sources:Map<String, PsychSourceFile> = [];
+  var sourceDirs:Map<String, Array<String>> = [];
+
   // Búsquedas entre todos los mods de Psych (el último mod gana, como en Polymod).
   var characterFiles:Map<String, String> = [];
   var stageFiles:Map<String, Null<String>> = [];
@@ -141,7 +145,7 @@ class PsychModFileSystem extends SysZipFileSystem
    */
   public function rawExists(path:String):Bool
   {
-    return super.exists(path);
+    return super.exists(path) || sources.exists(key(path)) || sourceDirs.exists(key(path));
   }
 
   /**
@@ -151,7 +155,7 @@ class PsychModFileSystem extends SysZipFileSystem
   {
     for (extension in PsychMods.IMAGE_EXTENSIONS)
     {
-      if (super.exists('$path.$extension')) return '$path.$extension';
+      if (rawExists('$path.$extension')) return '$path.$extension';
     }
     return null;
   }
@@ -161,7 +165,7 @@ class PsychModFileSystem extends SysZipFileSystem
    */
   public function rawIsDirectory(path:String):Bool
   {
-    return super.exists(path) && super.isDirectory(path);
+    return sourceDirs.exists(key(path)) || (super.exists(path) && super.isDirectory(path));
   }
 
   /**
@@ -170,7 +174,24 @@ class PsychModFileSystem extends SysZipFileSystem
   public function rawList(path:String):Array<String>
   {
     if (!rawIsDirectory(path)) return [];
-    return super.readDirectory(path) ?? [];
+    var extra:Null<Array<String>> = sourceDirs.get(key(path));
+    return extra == null ? (super.readDirectory(path) ?? []) : merge(path, extra);
+  }
+
+  /**
+   * Lo que hay de verdad en una carpeta más lo que se agregó.
+   */
+  function merge(path:String, extra:Array<String>):Array<String>
+  {
+    var result:Array<String> = super.exists(path) ? (super.readDirectory(path) ?? []) : [];
+    var lower:Array<String> = [for (item in result) item.toLowerCase()];
+    for (item in extra)
+    {
+      if (lower.contains(item.toLowerCase())) continue;
+      result.push(item);
+      lower.push(item.toLowerCase());
+    }
+    return result;
   }
 
   /**
@@ -178,8 +199,16 @@ class PsychModFileSystem extends SysZipFileSystem
    */
   public function rawBytes(path:Null<String>):Null<Bytes>
   {
-    if (path == null || !super.exists(path) || super.isDirectory(path)) return null;
-    return super.getFileBytes(path);
+    if (path == null) return null;
+    if (!super.exists(path))
+    {
+      var source:Null<PsychSourceFile> = sources.get(key(path));
+      if (source == null) return null;
+      if (source.alias != null) return super.getFileBytes(source.alias);
+      var data:Dynamic = source.build();
+      return data == null ? null : Bytes.ofString(haxe.Json.stringify(data));
+    }
+    return super.isDirectory(path) ? null : super.getFileBytes(path);
   }
 
   /**
@@ -199,7 +228,8 @@ class PsychModFileSystem extends SysZipFileSystem
     if (path == null) return null;
     var cacheKey:String = key(path);
     if (jsonCache.exists(cacheKey)) return jsonCache.get(cacheKey);
-    var result:Dynamic = PsychMods.parseJson(readText(path));
+    var source:Null<PsychSourceFile> = sources.get(cacheKey);
+    var result:Dynamic = source?.build != null && !super.exists(path) ? source.build() : PsychMods.parseJson(readText(path));
     jsonCache.set(cacheKey, result);
     return result;
   }
@@ -256,17 +286,7 @@ class PsychModFileSystem extends SysZipFileSystem
   {
     ensureScanned();
     var extra:Null<Array<String>> = virtualDirs.get(key(path));
-    if (extra == null) return super.readDirectory(path);
-
-    var result:Array<String> = super.exists(path) ? (super.readDirectory(path) ?? []) : [];
-    var lower:Array<String> = [for (item in result) item.toLowerCase()];
-    for (item in extra)
-    {
-      if (lower.contains(item.toLowerCase())) continue;
-      result.push(item);
-      lower.push(item.toLowerCase());
-    }
-    return result;
+    return extra == null ? super.readDirectory(path) : merge(path, extra);
   }
 
   /**
@@ -308,7 +328,8 @@ class PsychModFileSystem extends SysZipFileSystem
 
   function virtualBytes(pathKey:String, file:PsychVirtualFile):Null<Bytes>
   {
-    if (file.alias != null) return super.getFileBytes(file.alias);
+    // (El otro nombre puede ser de un archivo que también se agregó: `Voices.ogg` de una canción de Codename.)
+    if (file.alias != null) return rawBytes(file.alias);
     if (generated.exists(pathKey)) return generated.get(pathKey);
 
     var bytes:Null<Bytes> = null;
@@ -347,14 +368,16 @@ class PsychModFileSystem extends SysZipFileSystem
       if (!rawIsDirectory(modPath)) continue;
       if (super.exists(join(modPath, PolymodConfig.modMetadataFile))) continue; // Mod de V-Slice.
       if (disabled.contains(dir)) continue;
-      if (!looksLikePsychMod(modPath)) continue;
+      var codename:Bool = flux.codename.CodenameMods.isMod(this, modPath);
+      if (!codename && !looksLikePsychMod(modPath)) continue;
 
       var mod:PsychMod = new PsychMod(dir, modPath);
       try
       {
+        if (codename) flux.codename.CodenameMods.prepare(this, mod);
         scanMod(mod);
         mods.push(mod);
-        trace(' PSYCH '.bold() + ' Mod de Psych Engine: ${mod.title} (${mod.songs.length} canciones, ${mod.characters.length} personajes, ${mod.stages.length} escenarios, ${mod.weeks.length} semanas)');
+        trace((codename ? ' CODENAME ' : ' PSYCH ').bold() + ' Mod de ${codename ? 'Codename' : 'Psych'} Engine: ${mod.title} (${mod.songs.length} canciones, ${mod.characters.length} personajes, ${mod.stages.length} escenarios, ${mod.weeks.length} semanas)');
       }
       catch (e)
       {
@@ -543,8 +566,10 @@ class PsychModFileSystem extends SysZipFileSystem
       var lower:String = file.toLowerCase();
       if (!PsychMods.isImage(file) || lower.startsWith('icon-')) continue;
       var aliasPath:String = join(iconsPath, 'icon-$file');
-      if (!super.exists(aliasPath)) addAlias(aliasPath, join(iconsPath, file));
+      if (!rawExists(aliasPath)) addAlias(aliasPath, join(iconsPath, file));
     }
+
+    addAtlases(join(mod.path, 'images'));
 
     // Imágenes de dificultades de Psych (`images/menudifficulties/<dificultad>.png`) para Freeplay y Story Mode.
     var difficultiesPath:String = join(mod.path, 'images/menudifficulties');
@@ -557,6 +582,26 @@ class PsychModFileSystem extends SysZipFileSystem
       {
         var aliasPath:String = join(mod.path, target);
         if (!super.exists(aliasPath)) addAlias(aliasPath, join(difficultiesPath, file));
+      }
+    }
+  }
+
+  /**
+   * Las hojas de sprites `.txt` y `.json` de una carpeta, como `.xml` (`PsychAtlas`).
+   */
+  function addAtlases(folder:String):Void
+  {
+    for (file in rawList(folder))
+    {
+      var path:String = join(folder, file);
+      var extension:String = Path.extension(file).toLowerCase();
+      var base:String = Path.withoutExtension(path);
+      // (`spritemap1.json` es de los atlas de Adobe Animate.)
+      if (extension == '' && rawIsDirectory(path)) addAtlases(path);
+      else if ((extension == 'txt' || extension == 'json') && !file.startsWith('spritemap') && !rawExists('$base.xml') && rawImage(base) != null)
+      {
+        addGenerated('$base.xml', 'los cuadros de "$file"',
+          () -> extension == 'txt' ? PsychAtlas.fromPacker(readText(path)) : PsychAtlas.fromAseprite(readJson(path)));
       }
     }
   }
@@ -633,19 +678,45 @@ class PsychModFileSystem extends SysZipFileSystem
   {
     var normalized:String = norm(path);
     virtualFiles.set(key(normalized), file);
-    addChild(Path.directory(normalized), Path.withoutDirectory(normalized));
+    addChild(virtualDirs, Path.directory(normalized), Path.withoutDirectory(normalized));
   }
 
-  function addChild(dir:String, child:String):Void
+  /**
+   * Un JSON que un mod de otro engine tendría si fuera de Psych (`flux.codename`): lo ven las funciones de este archivo que leen
+   * los archivos de Psych, y se arma la primera vez que hace falta.
+   */
+  public function addSource(path:String, build:Void->Dynamic):Void
+  {
+    addSourceFile(path, {build: build, alias: null});
+  }
+
+  /**
+   * Lo mismo con un archivo que ya está en el mod con otro nombre. También lo ve el juego.
+   */
+  public function addSourceAlias(path:String, target:String):Void
+  {
+    if (super.exists(path)) return;
+    addSourceFile(path, {build: null, alias: target});
+    addAlias(path, target);
+  }
+
+  function addSourceFile(path:String, file:PsychSourceFile):Void
+  {
+    var normalized:String = norm(path);
+    sources.set(key(normalized), file);
+    addChild(sourceDirs, Path.directory(normalized), Path.withoutDirectory(normalized));
+  }
+
+  function addChild(dirs:Map<String, Array<String>>, dir:String, child:String):Void
   {
     var dirKey:String = key(dir);
-    var children:Null<Array<String>> = virtualDirs.get(dirKey);
+    var children:Null<Array<String>> = dirs.get(dirKey);
     if (children == null)
     {
       children = [];
-      virtualDirs.set(dirKey, children);
+      dirs.set(dirKey, children);
       var parent:String = Path.directory(dir);
-      if (dirKey != key(modRoot) && parent != '' && key(parent) != dirKey) addChild(parent, Path.withoutDirectory(dir));
+      if (dirKey != key(modRoot) && parent != '' && key(parent) != dirKey) addChild(dirs, parent, Path.withoutDirectory(dir));
     }
     for (item in children)
     {
@@ -696,6 +767,11 @@ class PsychMod
    * `"runsGlobally": true` en el `pack.json`: sus scripts corren en todas las canciones.
    */
   public var runsGlobally:Bool = false;
+
+  /**
+   * Si es un mod de Codename Engine, sus canciones (por el id que tienen acá). Si no, `null`.
+   */
+  public var codename:Null<Map<String, flux.codename.CodenameMods.CodenameSong>> = null;
 
   public function new(dir:String, path:String)
   {
@@ -766,6 +842,19 @@ typedef PsychSongFiles =
 {
   var metadata:String;
   var chart:String;
+}
+
+typedef PsychSourceFile =
+{
+  /**
+   * Arma el JSON.
+   */
+  var build:Null<Void->Dynamic>;
+
+  /**
+   * O un archivo de verdad con otro nombre.
+   */
+  var alias:Null<String>;
 }
 
 typedef PsychVirtualFile =

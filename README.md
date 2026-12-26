@@ -129,7 +129,7 @@ en Psych, y aparece en la lista de mods junto a los de V-Slice. Funciona donde e
 - **Tipos de nota:** Alt Animation, Hey!, Hurt Note, GF Sing y No Animation.
 - **Eventos:** Hey!, Set GF Speed, Add Camera Zoom, Play Animation, Camera Follow Pos,
   Alt Idle Animation, Screen Shake, Change Character, Change Scroll Speed, Set Property y Play Sound.
-- **Personajes:** `characters/*.json` (también con varias imágenes o atlas de Adobe Animate). Se ubican,
+- **Personajes:** `characters/*.json` (también con varias imágenes, atlas de Adobe Animate u hojas `.txt` y de Aseprite). Se ubican,
   se dibujan y mueven la cámara como en Psych, así los offsets del mod quedan bien. Los íconos de
   cualquier tamaño, y el game over con el `gameOverChar` del chart o `bf-dead`. Si un personaje del mod
   usa una imagen de Psych que el juego base no trae (`GF_assets`, `DADDY_DEAREST`...), va el personaje
@@ -391,6 +391,35 @@ pelota:empujar(0, 5, 0)
 (salvo la imagen de las notas con `texture`), la barra de tiempo (el juego base no tiene) y los archivos
 sueltos en `mods/` (fuera de la carpeta de un mod).
 
+## Mods de Codename Engine
+
+También carga mods de **Codename Engine** (CNE) sin convertir nada: se pone la carpeta del mod en `mods/`, igual que los de
+Psych. Está hecho mirando Codename 1.0.1 y 1.1.0, y probado con las canciones que trae el propio Codename (Stress, M.I.L.F.,
+Blammed, Thorns...) con sus scripts.
+
+- **Cómo se detecta:** una carpeta de `mods/` con `data/config/modpack.ini`, con XML en `data/characters/`, `data/stages/` o
+  `data/weeks/weeks/`, o con charts en `songs/<canción>/charts/`.
+- **Canciones:** `meta.json`, un chart por dificultad (de Codename, o del formato viejo de FNF y de Psych, que Codename también abre),
+  los cambios de BPM y `events.json`. La música y las voces de `song/`, también las de cada personaje por separado (`vocalsSuffix`). Las
+  canciones que no están en ninguna semana salen en Freeplay.
+- **Varios personajes:** cada lado puede tener los que quiera, y también andan los que cantan aparte (GF, un tercero...). Se ponen donde
+  dice el escenario (`<character name="..."/>`, `spacingx`), cantan sus notas y la cámara va hacia ellos.
+- **Personajes, escenarios y semanas:** los XML con sus animaciones, los objetos y las cajas de color del escenario, el orden de las
+  capas y los íconos nuevos (`images/icons/<nombre>/icon.png`). Los escenarios con `<use-extension script="pixel"/>` van con las
+  flechas pixeladas.
+- **Flechas:** las del mod (`images/game/notes/default`), la imagen de cada tipo de nota (`images/game/notes/<tipo>`) y las que
+  cambia un script (`onNoteCreation` y `onStrumCreation`).
+- **Eventos:** Camera Movement (con sus curvas), Camera Position, Camera Zoom, Camera Bop, Add Camera Zoom, Camera Modulo Change, Camera
+  Flash, BPM Change, Scroll Speed Change, Character Change, Play Animation, Alt Animation Toggle y HScript Call.
+- **Scripts `.hx`:** los de la canción, los de `songs/`, y los de escenarios, personajes, eventos y tipos de nota. Corren con
+  hscript-improved, el mismo lenguaje, con las funciones de Codename (`create`, `beatHit`, `onNoteHit(event)`, `event.cancel()`...),
+  las variables `public` entre scripts, `strumLines`, `CustomShader`, `FunkinSprite`, `Paths`, `CoolUtil` y `Options`. En los de un
+  personaje, lo que va sin nombre delante es suyo (`playAnim(...)`), y le llegan `onDance`, `onPlayAnim` y `onPlaySingAnim`.
+
+**Todavía no:** los menús propios (`data/states`) y los scripts globales, las escenas y los diálogos (`cutscene`, `dialogue`), las flechas de
+más de cuatro teclas (la del medio de las de cinco se salta), mostrar las flechas de un tercero, y crear notas desde un script. Si un script usa
+algo que falta, sale en la pantalla y la canción sigue.
+
 ## LuaJ (.luaj, .luajx y .luajg)
 
 [LuaJ](https://github.com/darnellpsych-funkin/luaj) es el Lua de Flux: tiene las funciones del Lua de Psych, los objetos del juego
@@ -498,6 +527,9 @@ con ejemplos.
   Lua, lo que trae su HScript (`HScript.preset` y `CustomFlxColor`) y las clases que usan los scripts
   (`StageData`, `Paths`, `BGSprite`...) están adaptados de su código al juego base, con el aviso en cada
   archivo.
+- **Codename Engine** ([Codename Crew](https://github.com/CodenameCrew/CodenameEngine), Apache 2.0): los formatos de sus mods, lo que
+  hacen sus eventos y los nombres que usan sus scripts salen de su código; el que los lee es nuevo (`source/flux/codename`), salvo algunas
+  funciones de `CoolUtil`.
 - **LuaJIT** (Mike Pall, MIT) con **linc_luajit** (superpowers04 y otros, MIT): corren los scripts Lua.
 - **LuaJ** (`source/flux/vendor/luaj`) es un fork de **Lua 5.5**, de Roberto Ierusalimschy, Waldemar Celes y Luiz Henrique de
   Figueiredo (PUC-Rio, MIT).
