@@ -15,7 +15,23 @@ import llua.State;
  * Corre en LuaJIT con las mismas variables, funciones y llamadas que en Psych. Las funciones están en
  * `PsychLuaFunctions` y los demás `PsychLua*`, y trabajan sobre `PsychPlay` (los nombres de Psych sobre
  * el juego base).
+ *
+ * En Android, `libvlc.so` (los videos) trae adentro su propio Lua 5.1, con los mismos nombres de función que
+ * LuaJIT, y el enlazador usaba unas de cada uno: el juego se cerraba al cargar un `.lua`. Por eso ahí LuaJIT
+ * entra completo y antes que nada (`--whole-archive`), y sus funciones quedan solo para el juego (`--exclude-libs`).
  */
+#if android
+@:buildXml('
+<set name="FLUX_LUAJIT" value="libluajit-64.a" if="HXCPP_ARM64" />
+<set name="FLUX_LUAJIT" value="libluajit-v7.a" if="HXCPP_ARMV7" />
+<set name="FLUX_LUAJIT" value="libluajit-x86.a" if="HXCPP_X86" />
+<set name="FLUX_LUAJIT" value="libluajit-x86_64.a" if="HXCPP_X86_64" />
+<target id="haxe">
+  <flag value="-Wl,--whole-archive,${haxelib:linc_luajit}/lib/lua/lib/Android/${FLUX_LUAJIT},--no-whole-archive" />
+  <flag value="-Wl,--exclude-libs,${FLUX_LUAJIT}" />
+</target>
+')
+#end
 class PsychLua
 {
   public var lua:State = null;

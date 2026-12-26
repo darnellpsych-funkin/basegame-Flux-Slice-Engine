@@ -199,6 +199,18 @@ jobs:
           H="$ANDROID_HOME/build-tools/36.0.0"
           "$H/aapt2" dump badging salida/*.apk | grep -E "^package|sdkVersion|native-code|application-label:" 
           "$H/apksigner" verify --print-certs salida/*.apk | head -5
+          # LuaJIT tiene que ser el del juego: libvlc.so trae otro Lua con los mismos nombres (ver PsychLua.hx)
+          unzip -p salida/*.apk lib/arm64-v8a/libApplicationMain.so > /tmp/juego.so
+          N="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+          if "$N" -D --undefined-only /tmp/juego.so | grep -E " U lua(L_|_|open)"; then echo "::error::El juego usa el Lua de libvlc.so"; exit 1; fi
+          # Los nombres de las funciones, para entender un cierre (un "tombstone" de Android solo dice la posición)
+          "$N" -C -n --defined-only export/release/android/obj/libApplicationMain-64.so | grep -i " [tw] " | gzip > /tmp/nombres.txt.gz; ls -la /tmp/nombres.txt.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nombres
+          path: /tmp/nombres.txt.gz
+          retention-days: 14
 
       - name: Release en borrador
         env:
