@@ -6,7 +6,7 @@ tocar 124 597 5; foto c_opciones1; tocar 1472 615 4; foto c_opciones2
 adb shell input keyevent 4; sleep 4; foto c_volver
 tocar 789 277 7; foto d_freeplay1; tocar 800 420 4; foto d_freeplay2; tocar 800 360 4; foto d_freeplay3; tocar 800 360 6; foto d_freeplay4
 serie e_cancion 8 4
-for x in 200 600 1000 1400; do adb shell input swipe $x 500 $x 500 700 & done; sleep 0.4; foto e_toques; wait; sleep 3
+T=''; for x in 200 600 1000 1400; do adb shell input swipe $x 500 $x 500 900 & T="$T $!"; done; sleep 0.4; foto e_toques; wait $T; sleep 3
 adb shell dumpsys meminfo $PKG 2>/dev/null | grep -i "TOTAL PSS\|Native Heap:\|Graphics:"
 adb shell am force-stop $PKG; sleep 2
 # 2. Con los mods de prueba: va solo a una canción
