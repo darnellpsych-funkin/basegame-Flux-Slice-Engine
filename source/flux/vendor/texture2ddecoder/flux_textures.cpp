@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 #include <string.h>
+#include <vector>
 
 #include "astc.h"
 #include "bcn.h"
@@ -86,6 +87,93 @@ namespace
 					for (int x = 0; x < 4 && bx + x < width; x++) memcpy(out + ((size_t) (by + y) * width + bx + x) * 4, block[y * 4 + x], 4);
 			}
 	}
+
+	/* Si un bloque de ASTC está bien armado (las reglas de la sección C.2.24 de la especificación de ASTC). */
+	bool validASTC(const unsigned char *block, int blockX, int blockY)
+	{
+		const int mode = block[0] | (block[1] << 8);
+		if ((mode & 0x1FF) == 0x1FC) return true; /* Un solo color. */
+		if ((mode & 15) == 0 || (mode & 0x1C3) == 0x1C0) return false;
+
+		/* Los pesos: cuántos son y cuántos bits ocupan. */
+		const int a = (mode >> 5) & 3, b = (mode >> 7) & 3;
+		bool two = (mode & 0x400) != 0, precise = (mode & 0x200) != 0;
+		int columns, rows, range = (mode >> 4) & 1;
+		if ((mode & 3) != 0)
+		{
+			range |= (mode & 3) << 1;
+			switch ((mode >> 2) & 3)
+			{
+				case 0: columns = b + 4; rows = a + 2; break;
+				case 1: columns = b + 8; rows = a + 2; break;
+				case 2: columns = a + 2; rows = b + 8; break;
+				default:
+					if ((b & 2) != 0) { columns = (b & 1) + 2; rows = a + 2; }
+					else { columns = a + 2; rows = (b & 1) + 6; }
+			}
+		}
+		else
+		{
+			range |= ((mode >> 2) & 3) << 1;
+			switch (b)
+			{
+				case 0: columns = 12; rows = a + 2; break;
+				case 1: columns = a + 2; rows = 12; break;
+				case 2: columns = a + 6; rows = ((mode >> 9) & 3) + 6; two = precise = false; break;
+				default: columns = a == 0 ? 6 : 10; rows = a == 0 ? 10 : 6;
+			}
+		}
+		if (range < 2 || columns > blockX || rows > blockY) return false;
+		static const int BITS[12] = {1, 0, 2, 0, 1, 3, 1, 2, 4, 2, 3, 5}, BASE[12] = {0, 3, 0, 5, 3, 0, 5, 3, 0, 5, 3, 0};
+		const int kind = range - 2 + (precise ? 6 : 0), weights = columns * rows * (two ? 2 : 1);
+		if (weights > 64) return false;
+		const int weightBits = weights * BITS[kind] + (BASE[kind] == 3 ? (weights * 8 + 4) / 5 : BASE[kind] == 5 ? (weights * 7 + 2) / 3 : 0);
+		if (weightBits < 24 || weightBits > 96) return false;
+
+		/* Los colores: cuántos números son, y si entran en los bits que quedan. */
+		const int parts = ((mode >> 11) & 3) + 1;
+		if (two && parts == 4) return false;
+		int values = 0, used = two ? 2 : 0;
+		if (parts == 1)
+		{
+			values = ((block[2] & 1) * 2 + (block[1] >> 7) + 1) * 2;
+			used += 17;
+		}
+		else
+		{
+			const int types = (block[2] >> 7) | ((block[3] & 31) << 1);
+			if ((types & 3) == 0)
+			{
+				values = parts * ((types >> 4) + 1) * 2;
+				used += 29;
+			}
+			else
+			{
+				for (int i = 0; i < parts; i++) values += ((types & 3) + ((types >> (2 + i)) & 1)) * 2;
+				used += 25 + parts * 3;
+			}
+		}
+		return values <= 18 && 128 - used - weightBits >= (13 * values + 4) / 5;
+	}
+
+	/*
+	 * El lector confía en lo que dice cada bloque, y con un archivo dañado se saldría de la memoria: los bloques mal armados se cambian
+	 * por uno transparente.
+	 */
+	bool decodeASTC(const unsigned char *data, int width, int height, int blockX, int blockY, uint32_t *image)
+	{
+		if (blockX < 4 || blockX > 12 || blockY < 4 || blockY > 12) return false;
+		static const unsigned char EMPTY[16] = {0xFC, 0xFD, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+		const size_t size = (size_t) ((width + blockX - 1) / blockX) * ((height + blockY - 1) / blockY) * 16;
+		std::vector<unsigned char> repaired;
+		for (size_t i = 0; i < size; i += 16)
+		{
+			if (validASTC(data + i, blockX, blockY)) continue;
+			if (repaired.empty()) repaired.assign(data, data + size);
+			memcpy(repaired.data() + i, EMPTY, 16);
+		}
+		return decode_astc(repaired.empty() ? data : repaired.data(), width, height, blockX, blockY, image) != 0;
+	}
 }
 
 bool flux_texture_decode(int kind, const unsigned char *data, int width, int height, int blockX, int blockY, unsigned char *out)
@@ -108,7 +196,7 @@ bool flux_texture_decode(int kind, const unsigned char *data, int width, int hei
 		case 11: done = decode_etc2(data, width, height, image); break;
 		case 12: done = decode_etc2a1(data, width, height, image); break;
 		case 13: done = decode_etc2a8(data, width, height, image); break;
-		case 20: done = decode_astc(data, width, height, blockX, blockY, image); break;
+		case 20: done = decodeASTC(data, width, height, blockX, blockY, image); break;
 		default: return false;
 	}
 	if (!done) return false;
