@@ -1,22 +1,23 @@
-basegame Flux Slice Engine para Android
-=======================================
+basegame SK Slice Engine para Android
+=====================================
 
 Hace falta un celular de 64 bits con Android 9 o más nuevo.
 
 CÓMO INSTALARLO
-1. Toca el archivo basegame-Flux-Slice-Engine-android.apk.
+1. Toca el archivo basegame-SK-Slice-Engine-android.apk.
 2. Si Android pregunta, deja instalar apps de esa fuente (el navegador o el administrador de archivos).
-3. Se instala con el nombre "Flux Slice", aparte del juego oficial: puedes tener los dos.
+3. Se instala con el nombre "SK Slice", aparte del juego oficial: puedes tener los dos.
 
 CÓMO PONER MODS (los de V-Slice y los de Psych Engine)
 1. Abre el juego una vez, para que haga sus carpetas.
 2. En el juego: Options > Open Data Folder. Se abre la carpeta del juego.
 3. Pega la carpeta del mod (descomprimida) adentro de "mods".
 4. Cierra el juego del todo y ábrelo de nuevo.
-También está en Android/data/com.darnellpsychfunkin.basegamefluxslice/files/mods
+También está en Android/data/com.darnellpsychfunkin.basegameskslice/files/mods
 
 PARA ACTUALIZARLO
 Instala el APK nuevo encima del que tienes: los mods y los puntajes quedan. Si lo desinstalas, se borran.
+El que se llamaba "Flux Slice" es otra app: puedes desinstalarlo (copia antes sus mods).
 
 CRÉDITOS
 Friday Night Funkin' es de The Funkin' Crew Inc. (ninjamuffin99, PhantomArcade, Kawai Sprite, evilsk8r y los demás).

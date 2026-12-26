@@ -20,11 +20,13 @@ This game was made with love to Newgrounds and its community. Extra love to Tom 
 </table>
 </div>
 
-# basegame Flux Slice Engine (en español)
+# basegame SK Slice Engine (en español)
+
+Antes se llamaba **basegame Flux Slice Engine**. Es el mismo engine: los mods, los `.flux` y todo lo demás siguen igual.
 
 Fork del juego base de **Friday Night Funkin' 0.8.7** (The Funkin' Crew) de la familia Flux Engine.
 El juego queda igual que el original y se le agregan cosas extra. Lo que se agrega está en `source/flux/`,
-y los cambios en el código del juego están marcados con `// Flux Slice:`.
+y los cambios en el código del juego están marcados con `// Flux Slice:`, el nombre de antes.
 
 ## Cómo compilarlo
 
@@ -67,14 +69,14 @@ solo quienes pueden escribir en el repositorio, porque llevan las imágenes y la
 `source/flux/FluxInfo.hx`.
 
 - **PC:** Windows 10 u 11 de 64 bits. Se descomprime el zip en una carpeta y se abre `Funkin.exe`. Los mods van en `mods`, al lado.
-- **Android:** un celular de 64 bits con Android 9 o más nuevo. Se instala con el nombre *Flux Slice*, aparte del juego oficial. Para los
+- **Android:** un celular de 64 bits con Android 9 o más nuevo. Se instala con el nombre *SK Slice*, aparte del juego oficial. Para los
   mods, abre el juego una vez, entra a *Options > Open Data Folder* y pega la carpeta del mod adentro de `mods`. Después cierra el
   juego del todo y ábrelo de nuevo.
 
 Para compilar el APK en una PC está la [guía para celulares](docs/COMPILING_MOBILE.md); las opciones que usa el de GitHub están en
 `.github/workflows/android.yml`.
 
-## Input de Flux Slice
+## Input de SK Slice
 
 - **Ghost tapping propio** (opción "Ghost Tapping" en Preferencias, activada por defecto): tocar una
   flecha que no tiene una nota para tocar no castiga nada (ni vida, ni puntaje, ni sonido o animación de
@@ -487,7 +489,7 @@ func _good_note_hit(nota):
 Todo está explicado en el [README de Flux Engine](https://github.com/darnellpsych-funkin/FNF-FluxEngine#gdscript-gd),
 con ejemplos.
 
-## Créditos de Flux Slice
+## Créditos de SK Slice
 
 - **Friday Night Funkin'**: The Funkin' Crew (Apache 2.0). Este repo es su código con cambios.
 - **Psych Engine**: ShadowMario y su equipo (Apache 2.0). Los formatos de sus mods, las posiciones de
