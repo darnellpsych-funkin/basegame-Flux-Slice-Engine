@@ -30,10 +30,10 @@ jobs:
       HXCPP_COMPILE_CACHE: /home/runner/hxcpp-cache
       HXCPP_CACHE_MB: '5000'
       GIT_TERMINAL_PROMPT: '0'
-      # Lo que necesita claves de The Funkin' Crew (anuncios, compras, Newgrounds) o ser la app de Google Play
+      # Sin lo que necesita claves de The Funkin' Crew (anuncios, compras, Newgrounds) o ser la app de Google Play, y solo para 64 bits
       SIN: >-
         -DNO_FEATURE_NEWGROUNDS -DNO_FEATURE_MOBILE_ADVERTISEMENTS -DNO_FEATURE_MOBILE_IAP -DNO_FEATURE_MOBILE_IAR
-        -DNO_FEATURE_MOBILE_AGESIGNALS -DNO_FEATURE_MOBILE_WEBVIEW
+        -DNO_FEATURE_MOBILE_AGESIGNALS -DNO_FEATURE_MOBILE_WEBVIEW -DEXCLUDE_ARMV7
     steps:
       - name: Hacer lugar
         run: |
@@ -57,6 +57,7 @@ jobs:
             echo "ANDROID_SDK=$ANDROID_HOME"
             echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$NDK"
             echo "JAVA_HOME=$JAVA_HOME_17_X64"
+            echo "ANDROID_SETUP=true" # (es lo que anota `lime setup android`)
           } >> "$GITHUB_ENV"
 
       - name: Buscar las librerías guardadas
@@ -77,21 +78,36 @@ jobs:
           haxelib list
           (cd .haxelib/hxcpp/git/tools/hxcpp && haxe compile.hxml)
 
-      - name: Lime para Android
-        if: steps.librerias.outputs.cache-hit != 'true'
-        env:
-          HAXELIB_PATH: ${{ github.workspace }}/.haxelib
-        run: |
-          ls .haxelib/lime/git/project/lib/sdl | head -3
-          haxelib run lime rebuild android -arm64 -release
-          ls -la .haxelib/lime/git/ndll/Android
-
       - name: Guardar las librerías
         if: steps.librerias.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: .haxelib
           key: haxelib-android-1-${{ hashFiles('hmm.json') }}
+
+      # El Lime de Funkin no trae hecha la parte en C++
+      - name: Buscar Lime ya compilado
+        id: lime
+        uses: actions/cache/restore@v4
+        with:
+          path: .haxelib/lime/git/ndll/Android
+          key: lime-android-1-${{ hashFiles('hmm.json') }}
+
+      - name: Lime para Android
+        if: steps.lime.outputs.cache-hit != 'true'
+        env:
+          HAXELIB_PATH: ${{ github.workspace }}/.haxelib
+        run: |
+          haxelib run lime rebuild android -release 2>&1 | tee /tmp/lime.txt | grep -v "^ - \|^Creating \|Warning :" | cut -c1-400
+          [ ${PIPESTATUS[0]} = 0 ] || { grep -n -i "error" /tmp/lime.txt | head -40; exit 1; }
+          ls -la .haxelib/lime/git/ndll/Android
+
+      - name: Guardar Lime
+        if: steps.lime.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .haxelib/lime/git/ndll/Android
+          key: lime-android-1-${{ hashFiles('hmm.json') }}
 
       - name: Buscar lo ya compilado
         uses: actions/cache/restore@v4
@@ -132,7 +148,7 @@ jobs:
         env:
           HAXELIB_PATH: ${{ github.workspace }}/.haxelib
         run: |
-          haxelib run lime build android -release -arm64 $SIN 2>&1 | tee /tmp/compilar.txt | grep -v "^ - \|^Creating \|Warning :" | cut -c1-400
+          haxelib run lime build android -release $SIN 2>&1 | tee /tmp/compilar.txt | grep -v "^ - \|^Creating \|Warning :" | cut -c1-400
           exit ${PIPESTATUS[0]}
 
       - name: Si falló, los errores
