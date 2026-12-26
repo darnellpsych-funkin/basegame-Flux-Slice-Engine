@@ -59,6 +59,17 @@ Para actualizar: `git pull`, `git submodule update --init --recursive`, `hmm ins
 Los mods van en `export/release/windows/bin/mods/`.
 Más detalles (Mac, Linux, móvil) en la [guía de compilación](/docs/COMPILING.md) del juego original.
 
+## En Android
+
+Hace falta un celular de 64 bits con Android 9 o más nuevo. Se instala con el nombre *Flux Slice*, aparte del juego oficial.
+
+- **El APK:** en GitHub, *Actions > Android > Run workflow* lo compila y lo deja, con un zip, en un release **en borrador**. Lo ven
+  solo quienes pueden escribir en el repositorio, porque el APK lleva las imágenes y la música del juego original, y
+  [su licencia](https://github.com/FunkinCrew/funkin.assets/blob/main/LICENSE.md) no deja publicarlas. Para compilarlo en una PC está la
+  [guía para celulares](docs/COMPILING_MOBILE.md); las opciones que usa el de GitHub están en `.github/workflows/android.yml`.
+- **Los mods** (de V-Slice y de Psych Engine): abre el juego una vez, entra a *Options > Open Data Folder* y pega la carpeta del mod
+  adentro de `mods`. Después cierra el juego del todo y ábrelo de nuevo.
+
 ## Input de Flux Slice
 
 - **Ghost tapping propio** (opción "Ghost Tapping" en Preferencias, activada por defecto): tocar una

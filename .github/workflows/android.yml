@@ -144,11 +144,12 @@ jobs:
             echo "KEYSTORE_PASSWORD=$SECRETO"
           } > "$GITHUB_WORKSPACE/.env"
 
+      # (-nocffi: así no hace falta compilar también el Lime de Linux)
       - name: Compilar
         env:
           HAXELIB_PATH: ${{ github.workspace }}/.haxelib
         run: |
-          haxelib run lime build android -release $SIN 2>&1 | tee /tmp/compilar.txt | grep -v "^ - \|^Creating \|Warning :" | cut -c1-400
+          haxelib run lime build android -release -nocffi $SIN 2>&1 | tee /tmp/compilar.txt | grep -v "^ - \|^Creating \|Warning :" | cut -c1-400
           exit ${PIPESTATUS[0]}
 
       - name: Si falló, los errores
