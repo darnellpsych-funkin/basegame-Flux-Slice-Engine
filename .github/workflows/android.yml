@@ -98,7 +98,7 @@ jobs:
         env:
           HAXELIB_PATH: ${{ github.workspace }}/.haxelib
         run: |
-          haxelib run lime rebuild android -release 2>&1 | tee /tmp/lime.txt | grep -v "^ - \|^Creating \|Warning :" | cut -c1-400
+          haxelib run lime rebuild android -release 2>&1 | tee /tmp/lime.txt | grep -v "^ *- \|^Creating \|Warning :" | cut -c1-400
           [ ${PIPESTATUS[0]} = 0 ] || { grep -n -i "error" /tmp/lime.txt | head -40; exit 1; }
           ls -la .haxelib/lime/git/ndll/Android
 
@@ -108,6 +108,33 @@ jobs:
         with:
           path: .haxelib/lime/git/ndll/Android
           key: lime-android-1-${{ hashFiles('hmm.json') }}
+
+      # La herramienta de Lime también usa su parte en C++, en la máquina donde se compila
+      - name: Buscar el Lime de Linux
+        id: limelinux
+        uses: actions/cache/restore@v4
+        with:
+          path: .haxelib/lime/git/ndll/Linux64
+          key: lime-linux-1-${{ hashFiles('hmm.json') }}
+
+      - name: Lime para Linux
+        if: steps.limelinux.outputs.cache-hit != 'true'
+        env:
+          HAXELIB_PATH: ${{ github.workspace }}/.haxelib
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libffi-dev libdbus-1-dev libudev-dev libgbm-dev libx11-dev libxi-dev libxext-dev libxinerama-dev libxrandr-dev \
+            libxcursor-dev libxss-dev libgl-dev libgl1-mesa-dev libglu1-mesa-dev libdrm-dev libasound2-dev libpulse-dev > /dev/null
+          haxelib run lime rebuild cpp -64 2>&1 | tee /tmp/lime.txt | grep -v "^ *- \|^Creating \|Warning :" | cut -c1-400
+          [ ${PIPESTATUS[0]} = 0 ] || { grep -n -i "error" /tmp/lime.txt | head -40; exit 1; }
+          ls -la .haxelib/lime/git/ndll/Linux64
+
+      - name: Guardar el Lime de Linux
+        if: steps.limelinux.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .haxelib/lime/git/ndll/Linux64
+          key: lime-linux-1-${{ hashFiles('hmm.json') }}
 
       - name: Buscar lo ya compilado
         uses: actions/cache/restore@v4
@@ -144,12 +171,11 @@ jobs:
             echo "KEYSTORE_PASSWORD=$SECRETO"
           } > "$GITHUB_WORKSPACE/.env"
 
-      # (-nocffi: así no hace falta compilar también el Lime de Linux)
       - name: Compilar
         env:
           HAXELIB_PATH: ${{ github.workspace }}/.haxelib
         run: |
-          haxelib run lime build android -release -nocffi $SIN 2>&1 | tee /tmp/compilar.txt | grep -v "^ - \|^Creating \|Warning :" | cut -c1-400
+          haxelib run lime build android -release $SIN 2>&1 | tee /tmp/compilar.txt | grep -v "^ *- \|^Creating \|Warning :" | cut -c1-400
           exit ${PIPESTATUS[0]}
 
       - name: Si falló, los errores
