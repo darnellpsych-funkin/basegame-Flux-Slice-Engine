@@ -23,8 +23,8 @@ informe() {
   for p in $PIDS; do echo "--- $p"; grep -a -E " $p +[0-9]+ [VDIWEF] " /tmp/logcat.txt | grep -a -v "app_time_stats\|libvlc decoder\|VLC.*late\|libEGL  : " | tail -${COLA:-28} | cut -c1-230; done
   echo "===== muertes ====="; grep -a -E "am_proc_died|am_crash|am_kill|lowmemorykiller: Kill|Fatal signal|has died|Scudo ERROR|Abort message" /tmp/logcat.txt | cut -c1-240 | tail -40
   echo "===== cierres (tombstones) ====="
-  adb shell 'for t in $(ls /data/tombstones/* 2>/dev/null | grep -v "pb$"); do echo "######## $t"; sed -n "1,/^memory near/p" $t; done' | cut -c1-260 | head -${LINEAS:-400}
-  adb shell 'for t in $(ls /data/tombstones/* 2>/dev/null | grep -v "pb$"); do echo "######## mapa $t"; grep -E "base.apk|libluajit|LuaJIT" $t | head -12; done' | cut -c1-260 | head -60
+  adb shell 'for t in $(ls /data/tombstones/* 2>/dev/null | grep -v "pb$"); do grep -q "Cmdline: '$PKG'" $t || continue; echo "######## $t"; sed -n "1,/^memory near/p" $t; done' > /tmp/cierres.txt
+  python3 "$AQUI/nombres.py" apk/*.apk nombres/nombres.txt.gz < /tmp/cierres.txt | head -${LINEAS:-400}
   echo "===== archivos ====="; D=/sdcard/Android/data/$PKG/files; adb shell "ls -la $D $D/logs $D/crashes 2>/dev/null; tail -40 $D/logs/*.txt 2>/dev/null" | tail -80
   echo "===== fotos ====="; ls fotos | tr '\n' ' '; echo
   for f in $(ls fotos); do echo "FOTO $f"; base64 -w 3000 "fotos/$f"; echo "FINFOTO"; done
