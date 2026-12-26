@@ -1,0 +1,24 @@
+basegame Flux Slice Engine para PC
+==================================
+
+Hace falta Windows 10 u 11 de 64 bits.
+
+CÓMO ABRIRLO
+1. Descomprime todo el zip en una carpeta (no lo abras desde adentro del zip).
+2. Entra a la carpeta y abre Funkin.exe. No hay que instalar nada.
+3. Si Windows dice "Windows protegió su PC", toca "Más información" y "Ejecutar de todas formas": sale porque el juego no
+   está firmado.
+
+CÓMO PONER MODS (los de V-Slice y los de Psych Engine)
+Copia la carpeta del mod (descomprimida) adentro de "mods" y abre el juego de nuevo.
+
+SI ALGO FALLA
+Los errores y los registros quedan en la carpeta "logs", al lado de Funkin.exe.
+
+CRÉDITOS
+Friday Night Funkin' es de The Funkin' Crew Inc. (ninjamuffin99, PhantomArcade, Kawai Sprite, evilsk8r y los demás).
+Este es un fork de su código (licencia Apache 2.0), de joaquinalonso (darnellpsych-funkin), con código escrito con ayuda de IA (Claude).
+No es la versión oficial. Las imágenes, la música y los sonidos del juego son de The Funkin' Crew y su licencia no permite publicarlos:
+este zip es para probar el engine, no para subirlo a otros sitios.
+Los créditos de las librerías están en el README del repositorio:
+https://github.com/darnellpsych-funkin/basegame-Flux-Slice-Engine

@@ -1,0 +1,115 @@
+# Arma basegame Flux Slice Engine para Windows de 64 bits y lo deja en un release en borrador.
+#
+# El borrador solo lo ve quien puede escribir en el repositorio. No se sube como artefacto de Actions, porque esos los puede bajar cualquiera
+# y el zip lleva adentro las imágenes y la música del juego original, que su licencia no deja publicar.
+name: Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ windows ]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  zip:
+    runs-on: windows-2022
+    timeout-minutes: 350
+    env:
+      HXCPP_COMPILE_CACHE: C:\hxcpp-cache
+      HXCPP_CACHE_MB: '20000'
+      GIT_TERMINAL_PROMPT: '0'
+      # Sin Newgrounds, que necesita claves de The Funkin' Crew
+      SIN: -DNO_FEATURE_NEWGROUNDS
+    steps:
+      - name: Git para Windows
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+          git config --global advice.detachedHead false
+          df -h; nproc
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - uses: krdlab/setup-haxe@master
+        with:
+          haxe-version: 4.3.7
+
+      - name: Buscar las librerías guardadas
+        id: librerias
+        uses: actions/cache/restore@v4
+        with:
+          path: .haxelib
+          key: haxelib-windows-1-${{ hashFiles('hmm.json') }}
+
+      - name: Librerías de Haxe
+        if: steps.librerias.outputs.cache-hit != 'true'
+        run: |
+          haxelib --never newrepo
+          haxelib --global git haxelib https://github.com/FunkinCrew/haxelib.git
+          haxelib --global git hmm https://github.com/FunkinCrew/hmm.git
+          haxelib --global run hmm install -q
+          haxelib list
+          (cd .haxelib/hxcpp/git/tools/hxcpp && haxe compile.hxml)
+
+      - name: Guardar las librerías
+        if: steps.librerias.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .haxelib
+          key: haxelib-windows-1-${{ hashFiles('hmm.json') }}
+
+      # El Lime de Funkin no trae hecha la parte en C++
+      - name: Buscar Lime ya compilado
+        id: lime
+        uses: actions/cache/restore@v4
+        with:
+          path: .haxelib/lime/git/ndll/Windows64
+          key: lime-windows-1-${{ hashFiles('hmm.json') }}
+
+      - name: Lime para Windows
+        if: steps.lime.outputs.cache-hit != 'true'
+        run: |
+          haxelib run lime rebuild windows -64 2>&1 | tee /tmp/lime.txt | grep -v "^ *- \|^Creating \|warning C" | cut -c1-400
+          [ ${PIPESTATUS[0]} = 0 ] || { grep -n -i "error" /tmp/lime.txt | head -40; exit 1; }
+          ls -la .haxelib/lime/git/ndll/Windows64
+
+      - name: Guardar Lime
+        if: steps.lime.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .haxelib/lime/git/ndll/Windows64
+          key: lime-windows-1-${{ hashFiles('hmm.json') }}
+
+      - name: Buscar lo ya compilado
+        uses: actions/cache/restore@v4
+        with:
+          path: C:\hxcpp-cache
+          key: compilado-windows-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: compilado-windows-
+
+      - name: Compilar
+        run: bash .github/pc/compilar.sh $SIN
+
+      - name: Guardar lo compilado
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: C:\hxcpp-cache
+          key: compilado-windows-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Release en borrador
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/pc/publicar.sh export/release/windows/bin
