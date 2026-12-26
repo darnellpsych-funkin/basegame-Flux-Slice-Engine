@@ -1217,6 +1217,12 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
 
   static function _fetchData(id:String):NoteStyleData
   {
+    #if (FEATURE_PSYCH_MODS && sys)
+    // Flux Slice: las flechas de los mods de Psych no tienen un archivo.
+    var psychStyle:Null<NoteStyleData> = flux.psych.PsychNoteStyle.data(id);
+    if (psychStyle != null) return psychStyle;
+    #end
+
     var result = NoteStyleRegistry.instance.parseEntryDataWithMigration(id, NoteStyleRegistry.instance.fetchEntryVersion(id));
 
     if (result == null)

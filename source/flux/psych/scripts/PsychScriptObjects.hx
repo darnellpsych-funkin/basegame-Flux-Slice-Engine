@@ -2,11 +2,14 @@ package flux.psych.scripts;
 
 #if FEATURE_PSYCH_LUA
 import flixel.FlxSprite;
+import flixel.addons.display.FlxBackdrop;
+import flixel.addons.effects.FlxSkewedSprite;
 import flixel.text.FlxText;
 import flixel.util.FlxColor;
 import flux.psych.lua.PsychFields.PsychStaticView;
 import flux.psych.lua.PsychLuaPaths;
 import flux.psych.lua.PsychLuaUtils;
+import flux.psych.lua.PsychModchartSprite;
 import flux.psych.lua.PsychPlay;
 import flux.psych.lua.PsychScripts;
 import funkin.data.character.CharacterData.CharacterDataParser;
@@ -38,6 +41,20 @@ class PsychScriptObjects
     if (cls == HealthIcon && args.length > 1 && Std.isOfType(args[1], Bool)) return icon(Std.string(args[0]), args[1] == true);
     if (cls == HealthIcon && args.length < 2) return icon(args.length > 0 && args[0] != null ? Std.string(args[0]) : 'face', false);
     if (cls == NoteSprite || cls == StrumlineNote) throw 'En el juego base los scripts no pueden crear notas ni flechas con new.';
+    if (PsychPlay.instance?.chart == null) return null;
+    // En las canciones de Psych, lo que crean los scripts sale suavizado (el juego base lo crea sin suavizar).
+    if (cls == FlxSprite)
+    {
+      var sprite:PsychModchartSprite = new PsychModchartSprite(PsychMods.float(args[0], 0), PsychMods.float(args[1], 0));
+      if (args[2] != null) sprite.loadGraphic(args[2]);
+      return sprite;
+    }
+    if (cls == FlxText || cls == FlxBackdrop || cls == FlxSkewedSprite)
+    {
+      var sprite:FlxSprite = Type.createInstance(cls, args);
+      sprite.antialiasing = true;
+      return sprite;
+    }
     return null;
   }
 

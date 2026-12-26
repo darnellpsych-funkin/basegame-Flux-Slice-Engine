@@ -456,18 +456,22 @@ class PsychPlay
       createPostPending = false;
       createPost();
     }
+    if (variables.get('skipCountdown') == true) funkin.play.Countdown.skipCountdown();
   }
 
-  function setStrumDefaults():Void
+  /**
+   * `defaultPlayerStrumX0`... para los scripts.
+   */
+  public function setStrumDefaults():Void
   {
     var player = game.playerStrumline;
     var opponent = game.opponentStrumline;
     for (i in 0...4)
     {
-      var home = PsychNotes.home(true, i);
+      var home = PsychNotes.defaultPosition(true, i);
       setOnScripts('defaultPlayerStrumX$i', home.x);
       setOnScripts('defaultPlayerStrumY$i', home.y);
-      var opponentHome = PsychNotes.home(false, i);
+      var opponentHome = PsychNotes.defaultPosition(false, i);
       setOnScripts('defaultOpponentStrumX$i', opponentHome.x);
       setOnScripts('defaultOpponentStrumY$i', opponentHome.y);
     }
@@ -552,6 +556,14 @@ class PsychPlay
     restoreStage();
     startedCountdown = false;
     endingSong = false;
+    healthGain = 1;
+    healthLoss = 1;
+    if (gfDanceEvery != 0 && gf != null) gf.danceEvery = gfDanceEvery;
+    gfDanceEvery = 0;
+    @:privateAccess game.mayPauseGame = true;
+    #if sys
+    PsychView.resetOptions();
+    #end
     var scripts:Array<String> = findScripts();
     start(scripts);
   }
@@ -790,10 +802,10 @@ class PsychPlay
 
     for (i in 0...4)
     {
-      var home = PsychNotes.home(true, i);
+      var home = PsychNotes.defaultPosition(true, i);
       globals.set('defaultPlayerStrumX$i', home.x);
       globals.set('defaultPlayerStrumY$i', home.y);
-      var opponentHome = PsychNotes.home(false, i);
+      var opponentHome = PsychNotes.defaultPosition(false, i);
       globals.set('defaultOpponentStrumX$i', opponentHome.x);
       globals.set('defaultOpponentStrumY$i', opponentHome.y);
     }
@@ -813,8 +825,9 @@ class PsychPlay
     globals.set('dadName', dad?.characterId ?? chart?.characters?.opponent ?? '');
     globals.set('gfName', gf?.characterId ?? chart?.characters?.girlfriend ?? '');
 
-    globals.set('downscroll', Preferences.downscroll);
-    globals.set('middlescroll', false);
+    // (En el teléfono, con las flechas grandes, las notas bajan aunque la opción esté apagada.)
+    globals.set('downscroll', game.playerStrumline?.isDownscroll ?? Preferences.downscroll);
+    globals.set('middlescroll', #if (FEATURE_PSYCH_MODS && sys) flux.psych.PsychView.middleScroll #else false #end);
     globals.set('framerate', Preferences.framerate);
     globals.set('ghostTapping', FluxInput.ghostTapping);
     globals.set('hideHud', false);
@@ -1599,6 +1612,88 @@ class PsychPlay
     return strum;
   }
 
+  /**
+   * Lo que guardó el script en un campo que el juego base no tiene (o lo que vale en Psych al empezar).
+   */
+  function stored(name:String, initial:Dynamic):Dynamic
+  {
+    return variables.exists(name) ? variables.get(name) : initial;
+  }
+
+  /**
+   * Si se muestra algo que los scripts pueden esconder (`showRating`, `showComboNum`).
+   */
+  public static function shows(name:String):Bool
+  {
+    return instance == null || variables.get(name) != false;
+  }
+
+  /**
+   * `healthGain` y `healthLoss` de Psych: cuánta vida dan y sacan las notas.
+   */
+  public var healthGain:Float = 1;
+
+  public var healthLoss:Float = 1;
+
+  public var instakillOnMiss(get, never):Bool;
+
+  function get_instakillOnMiss():Bool
+  {
+    return variables.get('instakillOnMiss') == true;
+  }
+
+  var gfDanceEvery:Float = 0;
+
+  /**
+   * `ratingsData` de Psych: los contadores de cada puntaje (`getProperty('ratingsData[0].hits')`).
+   */
+  function ratingsData():Array<Dynamic>
+  {
+    var tallies = Highscore.tallies;
+    return [
+      {name: 'sick', image: 'sick', hits: tallies.sick, hitWindow: 45, ratingMod: 1.0, score: 350, noteSplash: true},
+      {name: 'good', image: 'good', hits: tallies.good, hitWindow: 90, ratingMod: 0.67, score: 200, noteSplash: false},
+      {name: 'bad', image: 'bad', hits: tallies.bad, hitWindow: 135, ratingMod: 0.34, score: 100, noteSplash: false},
+      {name: 'shit', image: 'shit', hits: tallies.shit, hitWindow: 160, ratingMod: 0.0, score: 50, noteSplash: false}
+    ];
+  }
+
+  /**
+   * `opponentVocals` de Psych (el juego base tiene las dos voces en `vocals`).
+   */
+  function opponentVocals():Dynamic
+  {
+    return new PsychOpponentVocals(game);
+  }
+
+  /**
+   * `setSongTime` de Psych: salta a otra parte de la canción.
+   */
+  function setSongTime(time:Float):Void
+  {
+    if (FlxG.sound.music == null) return;
+    FlxG.sound.music.time = Math.max(0, time);
+    Conductor.instance.update(FlxG.sound.music.time);
+    @:privateAccess game.resyncVocals();
+    skipNotes();
+  }
+
+  function skipNotes():Void
+  {
+    game.playerStrumline?.handleSkippedNotes();
+    game.opponentStrumline?.handleSkippedNotes();
+  }
+
+  /**
+   * `ClientPrefs.data.hideHud`.
+   */
+  public function hideHud(hide:Bool):Void
+  {
+    @:privateAccess var hud:Array<Null<FlxBasic>> = [game.healthBar, game.healthBarBG, game.iconP1, game.iconP2, game.scoreText];
+    for (item in hud)
+      if (item != null) item.visible = !hide;
+  }
+
   function dummy():FlxText
   {
     if (dummyText == null) dummyText = new FlxText(0, 0, 0, '', 16);
@@ -1636,7 +1731,11 @@ class PsychPlay
     'moveCameraSection', 'moveCameraToGirlfriend', 'triggerEvent', 'addCharacterToList', 'callOnLuas', 'callOnScripts', 'callOnHScript',
     'setOnLuas', 'setOnScripts', 'setOnHScript', 'getLuaObject', 'addTextToDebug', 'openSubState', 'closeSubState', 'uiGroup', 'noteGroup',
     'comboGroup', 'boyfriendMap', 'dadMap', 'gfMap', 'startCharacterPos', 'startCharacterScripts', 'initHScript', 'initLuaScript', 'songName',
-    'startVideo', 'startAndEnd', 'reloadHealthBarColors', 'sectionHit', 'generatedMusic', 'instance'
+    'startVideo', 'startAndEnd', 'reloadHealthBarColors', 'sectionHit', 'generatedMusic', 'instance', 'skipCountdown', 'runtimeShaders',
+    'initLuaShader', 'createRuntimeShader', 'updateTime', 'canReset', 'iconsAnimations', 'freezeCamera', 'skipArrowStartTween', 'boyfriendIdled',
+    'sicks', 'goods', 'bads', 'shits', 'ratingsData', 'opponentVocals', 'gfSpeed', 'songPercent', 'botplaySine', 'boyfriendIdleTime',
+    'singAnimations', 'keysArray', 'STRUM_X', 'STRUM_X_MIDDLESCROLL', 'uiPrefix', 'uiPostfix', 'curSong', 'startCallback', 'endCallback',
+    'setSongTime', 'clearNotesBefore'
   ];
 
   var allNames:Null<Array<String>> = null;
@@ -1728,7 +1827,7 @@ class PsychPlay
       case 'endingSong': endingSong;
       case 'inCutscene': game.isInCutscene;
       case 'isDead': game.isPlayerDying || game.isGameOverState;
-      case 'canPause': true;
+      case 'canPause': @:privateAccess game.mayPauseGame;
       case 'isStoryMode': PlayStatePlaylist.isStoryMode;
       case 'storyDifficulty': difficultyIndex();
       case 'storyWeek': 0;
@@ -1743,7 +1842,6 @@ class PsychPlay
       case 'curStage': stageName();
       case 'SONG': chart.song;
       case 'songName': game.currentSong?.id ?? '';
-      case 'generatedMusic': true;
       case 'BF_X': places.get('bf')[0];
       case 'BF_Y': places.get('bf')[1];
       case 'DAD_X': places.get('dad')[0];
@@ -1760,11 +1858,33 @@ class PsychPlay
       case 'hscriptArray': hscriptArray;
       case 'variables' | 'modchartSprites' | 'modchartTexts' | 'modchartTweens' | 'modchartTimers' | 'modchartSounds': variables;
       case 'controls': PlayerSettings.player1.controls;
-      case 'healthGain' | 'healthLoss': 1.0;
-      case 'spawnTime': 2000.0;
-      case 'noteKillOffset': 350.0;
-      case 'introSoundsSuffix': '';
-      case 'showCombo' | 'showComboNum' | 'showRating': true;
+      case 'healthGain': healthGain;
+      case 'healthLoss': healthLoss;
+      case 'spawnTime': stored(name, 2000.0);
+      case 'noteKillOffset': stored(name, 350.0);
+      case 'introSoundsSuffix': stored(name, '');
+      case 'showComboNum' | 'showRating' | 'updateTime' | 'canReset' | 'iconsAnimations' | 'generatedMusic': stored(name, true);
+      case 'showCombo' | 'freezeCamera' | 'skipArrowStartTween' | 'boyfriendIdled': stored(name, false);
+      case 'sicks': Highscore.tallies.sick;
+      case 'goods': Highscore.tallies.good;
+      case 'bads': Highscore.tallies.bad;
+      case 'shits': Highscore.tallies.shit;
+      case 'ratingsData': ratingsData();
+      case 'opponentVocals': opponentVocals();
+      case 'gfSpeed': stored(name, 1);
+      case 'songPercent': stored(name, Conductor.instance.songPosition / (FlxG.sound.music?.length ?? 1.0));
+      case 'botplaySine' | 'boyfriendIdleTime': stored(name, 0.0);
+      case 'singAnimations': ['singLEFT', 'singDOWN', 'singUP', 'singRIGHT'];
+      case 'keysArray': ['note_left', 'note_down', 'note_up', 'note_right'];
+      case 'STRUM_X': 42;
+      case 'STRUM_X_MIDDLESCROLL': -278;
+      case 'uiPrefix': stageUI() == 'pixel' ? 'pixelUI/' : '';
+      case 'uiPostfix': stageUI() == 'pixel' ? '-pixel' : '';
+      case 'curSong': chart.song.song;
+      case 'startCallback': stored(name, startCountdown);
+      case 'endCallback': stored(name, endSong);
+      case 'setSongTime': setSongTime;
+      case 'clearNotesBefore': function(?time:Float) skipNotes();
       case 'instance' | 'game' | 'this': this;
       // Métodos de Psych
       case 'add': add;
@@ -1798,6 +1918,10 @@ class PsychPlay
       case 'setOnScripts': setOnScripts;
       case 'setOnHScript': setOnHScript;
       case 'getLuaObject': getLuaObject;
+      case 'skipCountdown': variables.get('skipCountdown') == true;
+      case 'runtimeShaders': shaderSources;
+      case 'initLuaShader': function(shader:String, ?glslVersion:Int = 120) return loadShader(shader);
+      case 'createRuntimeShader': createRuntimeShader;
       case 'addTextToDebug': addTextToDebug;
       case 'openSubState': game.openSubState;
       case 'closeSubState': game.closeSubState;
@@ -1872,8 +1996,29 @@ class PsychPlay
         setCharacter(name == 'boyfriend' ? 'bf' : name, value);
       case 'boyfriendGroup' | 'dadGroup' | 'gfGroup' | 'uiGroup' | 'noteGroup' | 'comboGroup' | 'members' | 'SONG' | 'songName' | 'curSection':
         // En Psych no se cambian desde un script.
-      case 'transitioning' | 'paused' | 'canPause' | 'instakillOnMiss' | 'guitarHeroSustains' | 'seenCutscene' | 'showCombo' | 'showComboNum'
-        | 'showRating' | 'introSoundsSuffix' | 'spawnTime' | 'noteKillOffset' | 'healthGain' | 'healthLoss' | 'songSpeedType' | 'camFollow'
+      case 'canPause':
+        @:privateAccess game.mayPauseGame = value == true;
+      case 'healthGain':
+        healthGain = PsychMods.float(value, 1);
+      case 'healthLoss':
+        healthLoss = PsychMods.float(value, 1);
+      case 'sicks':
+        Highscore.tallies.sick = Std.int(PsychMods.float(value, 0));
+      case 'goods':
+        Highscore.tallies.good = Std.int(PsychMods.float(value, 0));
+      case 'bads':
+        Highscore.tallies.bad = Std.int(PsychMods.float(value, 0));
+      case 'shits':
+        Highscore.tallies.shit = Std.int(PsychMods.float(value, 0));
+      case 'gfSpeed':
+        variables.set(name, value);
+        if (gf != null)
+        {
+          if (gfDanceEvery == 0) gfDanceEvery = gf.danceEvery;
+          gf.danceEvery = gfDanceEvery * PsychMods.float(value, 1);
+        }
+      case 'transitioning' | 'paused' | 'instakillOnMiss' | 'guitarHeroSustains' | 'seenCutscene' | 'showCombo' | 'showComboNum'
+        | 'showRating' | 'introSoundsSuffix' | 'spawnTime' | 'noteKillOffset' | 'songSpeedType' | 'camFollow'
         | 'camFollowPos' | 'isPixelStage' | 'stageUI' | 'curStage':
         // Lo que el juego base no tiene: se guarda para que el script lo lea.
         variables.set(name, value);
@@ -1886,11 +2031,42 @@ class PsychPlay
     return true;
   }
 
+  /**
+   * Los shaders de los mods (`shaders/<nombre>.frag` y `.vert`) que ya se leyeron: `game.runtimeShaders` de Psych.
+   */
+  var shaderSources:Map<String, Array<Null<String>>> = new Map<String, Array<Null<String>>>();
+
+  /**
+   * `game.initLuaShader` de Psych.
+   */
+  public function loadShader(name:String):Bool
+  {
+    if (shaderSources.exists(name)) return true;
+    var frag:Null<String> = PsychLuaPaths.getTextFromFile('shaders/$name.frag');
+    var vert:Null<String> = PsychLuaPaths.getTextFromFile('shaders/$name.vert');
+    if (frag == null && vert == null)
+    {
+      addTextToDebug('Missing shader $name .frag AND .vert files!', FlxColor.RED);
+      return false;
+    }
+    shaderSources.set(name, [frag, vert]);
+    return true;
+  }
+
+  /**
+   * `game.createRuntimeShader` de Psych: un shader nuevo (uno vacío si no está el archivo).
+   */
+  public function createRuntimeShader(name:String):flixel.addons.display.FlxRuntimeShader
+  {
+    var source:Array<Null<String>> = loadShader(name) ? shaderSources.get(name) : [null, null];
+    return new flixel.addons.display.FlxRuntimeShader(source[0], source[1]);
+  }
+
   function stageUI():String
   {
     // Lo que puso un script (`PlayState.stageUI = ...`).
     if (variables.exists('stageUI')) return Std.string(variables.get('stageUI'));
-    return game.currentChart?.noteStyle == 'pixel' ? 'pixel' : 'normal';
+    return flux.psych.PsychNoteStyle.isPixel(game.currentChart?.noteStyle) ? 'pixel' : 'normal';
   }
 
   /**
@@ -2173,5 +2349,31 @@ class PsychPlay
 
   var healthColorLeft:FlxColor = Constants.COLOR_HEALTH_BAR_RED;
   var healthColorRight:FlxColor = Constants.COLOR_HEALTH_BAR_GREEN;
+}
+
+/**
+ * La voz del oponente (`opponentVocals.volume`).
+ */
+class PsychOpponentVocals
+{
+  var game:PlayState;
+
+  public var volume(get, set):Float;
+
+  public function new(game:PlayState)
+  {
+    this.game = game;
+  }
+
+  function get_volume():Float
+  {
+    return game.vocals?.opponentVolume ?? 1;
+  }
+
+  function set_volume(value:Float):Float
+  {
+    if (game.vocals != null) game.vocals.opponentVolume = value;
+    return value;
+  }
 }
 #end

@@ -624,7 +624,12 @@ class Preferences
 
   static function get_controlsScheme():String
   {
-    return Save?.instance?.mobileOptions?.controlsScheme ?? FunkinHitboxControlSchemes.Arrows;
+    var scheme:String = Save?.instance?.mobileOptions?.controlsScheme ?? FunkinHitboxControlSchemes.Arrows;
+    #if (FEATURE_PSYCH_MODS && sys)
+    // Flux Slice: en las canciones de los mods de Psych las flechas no van grandes ni abajo.
+    scheme = flux.psych.PsychView.controlsScheme(scheme);
+    #end
+    return scheme;
   }
 
   static function set_controlsScheme(value:String):String

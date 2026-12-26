@@ -30,6 +30,11 @@ class PopUpStuff extends FlxTypedGroup<FunkinSprite>
 
   public function displayRating(daRating:Null<String>)
   {
+    #if FEATURE_PSYCH_LUA
+    // Flux Slice: los scripts de Psych pueden esconderlo.
+    if (!flux.psych.lua.PsychPlay.shows('showRating')) return;
+    #end
+
     if (daRating == null) daRating = "good";
 
     var rating:Null<FunkinSprite> = noteStyle.buildJudgementSprite(daRating);
@@ -71,6 +76,10 @@ class PopUpStuff extends FlxTypedGroup<FunkinSprite>
 
   public function displayCombo(combo:Int = 0):Void
   {
+    #if FEATURE_PSYCH_LUA
+    if (!flux.psych.lua.PsychPlay.shows('showComboNum')) return;
+    #end
+
     var seperatedScore:Array<Int> = [];
     var tempCombo:Int = combo;
 

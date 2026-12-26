@@ -367,10 +367,14 @@ class PsychLuaFunctions
 
     // Tweens de las flechas
     add("noteTweenX", function(tag:String, note:Int, value:Dynamic, duration:Float, ?ease:String = 'linear') {
-      return noteTweenFunction(tag, note, {x: value}, duration, ease);
+      var strum:Null<StrumlineNote> = game?.strumAt(note);
+      if (strum == null) return null;
+      return noteTweenFunction(tag, note, {x: PsychMods.float(value, 0) - PsychNotes.marginOf(strum).x}, duration, ease);
     });
     add("noteTweenY", function(tag:String, note:Int, value:Dynamic, duration:Float, ?ease:String = 'linear') {
-      return noteTweenFunction(tag, note, {y: value}, duration, ease);
+      var strum:Null<StrumlineNote> = game?.strumAt(note);
+      if (strum == null) return null;
+      return noteTweenFunction(tag, note, {y: PsychMods.float(value, 0) - PsychNotes.marginOf(strum).y}, duration, ease);
     });
     add("noteTweenAngle", function(tag:String, note:Int, value:Dynamic, duration:Float, ?ease:String = 'linear') {
       return noteTweenFunction(tag, note, {angle: value}, duration, ease);
@@ -676,7 +680,7 @@ class PsychLuaFunctions
       if (sprite != null && Std.isOfType(sprite, FlxSprite) && (sprite : FlxSprite).animation != null)
       {
         var spr:FlxSprite = sprite;
-        spr.animation.addByPrefix(name, prefix, framerate, loop);
+        if (!PsychFields.copyPose(spr, name, prefix, framerate, loop)) spr.animation.addByPrefix(name, prefix, framerate, loop);
         if (spr.animation.curAnim == null)
         {
           if (Std.isOfType(spr, PsychModchartSprite)) (cast spr : PsychModchartSprite).playAnim(name, true);

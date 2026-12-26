@@ -2,7 +2,9 @@ package flux.psych.lua;
 
 #if FEATURE_PSYCH_LUA
 import animate.FlxAnimate;
+import animate.FlxAnimateController.FlxAnimateAnimation;
 import flixel.FlxCamera;
+import flixel.animation.FlxAnimation;
 import flixel.math.FlxMatrix;
 import flixel.text.FlxText;
 import flixel.util.FlxColor;
@@ -22,10 +24,62 @@ class PsychModchartSprite extends FlxAnimate
    */
   var symbolOffsets:Map<String, Array<Float>> = new Map<String, Array<Float>>();
 
+  /**
+   * El personaje que copia este objeto (`copyLooks`).
+   */
+  var original:Null<FlxAnimate> = null;
+
   public function new(?x:Float = 0, ?y:Float = 0)
   {
     super(x, y);
     antialiasing = true;
+  }
+
+  /**
+   * Los fantasmas de los personajes (la estela al cantar) de muchos mods: el script crea un objeto con la imagen del
+   * personaje y le pone como animación el cuadro que se ve. En Psych los personajes son hojas de cuadros; casi todos
+   * los del juego base son atlas de Animate, que no tienen cuadros sueltos, así que el objeto usa el mismo atlas.
+   */
+  public function copyLooks(source:FlxAnimate):Void
+  {
+    frames = source.frames;
+    original = source;
+    applyStageMatrix = source.applyStageMatrix;
+    useRenderTexture = true; // Todas las piezas juntas, para que la transparencia se vea como la de un solo dibujo.
+  }
+
+  /**
+   * Un cuadro de una animación del personaje copiado, o la animación entera.
+   */
+  public function copyAnimation(name:String, from:String, ?frame:Int, ?frameRate:Float, ?looped:Bool):Void
+  {
+    var source:Null<FlxAnimation> = original?.animation.getByName(from);
+    if (source == null) return;
+    var indices:Array<Int> = frame == null ? source.frames.copy() : [source.frames[frame] ?? source.frames[0]];
+    var copy:FlxAnimation;
+    if (Std.isOfType(source, FlxAnimateAnimation))
+    {
+      var animated:FlxAnimateAnimation = new FlxAnimateAnimation(animation, name, indices, frameRate ?? source.frameRate, looped ?? source.looped, source.flipX,
+        source.flipY);
+      animated.timeline = (cast source : FlxAnimateAnimation).timeline;
+      copy = animated;
+    }
+    else
+    {
+      copy = new FlxAnimation(animation, name, indices, frameRate ?? source.frameRate, looped ?? source.looped, source.flipX, source.flipY);
+    }
+    @:privateAccess animation._animations.set(name, copy);
+    origin.copyFrom(original.origin);
+  }
+
+  /**
+   * `animation.copyFrom(personaje.animation)`: todas las animaciones.
+   */
+  public function copyAnimations():Void
+  {
+    if (original == null) return;
+    for (name in original.animation.getNameList())
+      copyAnimation(name, name);
   }
 
   public function playAnim(name:String, forced:Bool = false, ?reverse:Bool = false, ?startFrame:Int = 0):Void
@@ -68,7 +122,7 @@ class PsychModchartSprite extends FlxAnimate
    */
   override function prepareDrawMatrix(matrix:FlxMatrix, camera:FlxCamera):Void
   {
-    if (isAnimate && !applyStageMatrix && timeline != null)
+    if (isAnimate && !applyStageMatrix && timeline != null && original == null)
     {
       @:privateAccess var bounds = timeline._bounds;
       var extra:Null<Array<Float>> = symbolOffsets.get(animation.name ?? '');
@@ -80,7 +134,7 @@ class PsychModchartSprite extends FlxAnimate
   override public function updateHitbox():Void
   {
     super.updateHitbox();
-    if (!isAnimate) return;
+    if (!isAnimate || original != null) return;
     // El tamaño y el giro son desde el punto (0, 0), como en Psych.
     offset.set();
     origin.set();
