@@ -17,8 +17,9 @@ import openfl.utils.Assets as OpenFLAssets;
  * lugar, con el mismo nombre: el juego pide `personaje.png` y, si está `personaje.dds`, usa ese. No hay que cambiar nada más
  * en el mod.
  *
- * Con varias, se usa la que lee la tarjeta de video (los BC de los DDS en las PC; ASTC y ETC2 en los teléfonos), después el
- * PNG, y si no hay PNG se abre cualquiera de las otras sin la tarjeta de video (`FluxTextureDecoder`).
+ * Con varias, se usa la que lee la tarjeta de video (los BC de los DDS en las PC; ASTC y ETC2 en los teléfonos) y después el
+ * PNG. Si no hay PNG, en una PC cualquiera de las otras se pasa a DXT mientras carga (así los mods para teléfonos también ahorran
+ * memoria), y si no se puede, se abre como un PNG (`FluxTextureDecoder`).
  */
 @:access(openfl.display3D.Context3D)
 class FluxTextures
@@ -79,8 +80,21 @@ class FluxTextures
 
     var last:Null<FluxTextureFile> = astc == null ? null : read(astc);
     if (last != null) spare.push(last);
+    var desktop:Bool = context != null && reads(context, BC3) && reads(context, BC1_RGB);
     for (file in spare)
     {
+      var dxt:Null<FluxTextureFile> = desktop ? FluxTextureDecoder.toDXT(file) : null;
+      if (dxt != null)
+      {
+        try
+        {
+          return keep(id, BitmapData.fromTexture(new FluxCompressedTexture(context, dxt), false), useCache);
+        }
+        catch (e)
+        {
+          trace(' TEXTURA '.warning() + ' $id: $e');
+        }
+      }
       var image:Null<Image> = FluxTextureDecoder.decode(file);
       if (image != null) return keep(id, BitmapData.fromImage(image), useCache);
     }

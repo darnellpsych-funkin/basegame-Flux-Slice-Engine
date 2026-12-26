@@ -103,8 +103,10 @@ Una textura comprimida queda comprimida también ahí, y carga más rápido. Sir
   | PC | BC1 (DXT1), sin transparencia | `.dds`, `.ktx`, `.ktx2` | 8 MB |
   | PC de 2010 en adelante | BC7, el de más calidad | `.dds`, `.ktx`, `.ktx2` | 16 MB |
 
-- **Si hay varias,** se usa la que lee la tarjeta de video, y si no lee ninguna, el PNG. Sin PNG, el juego abre igual la que
-  haya: se ve bien, pero ocupa lo mismo que un PNG.
+- **Si hay varias,** se usa la que lee la tarjeta de video, y si no lee ninguna, el PNG.
+- **Los mods de teléfono en la PC:** si solo hay una que la tarjeta no lee (como los `.astc` en una PC), el juego la pasa a DXT
+  mientras carga. Tarda unas décimas de segundo, usa todos los núcleos y también ocupa 4 veces menos (8 si no tiene transparencia).
+  Al revés, un `.dds` en un teléfono se abre bien pero ocupa lo mismo que un PNG.
 - **Cómo se hacen:** `astcenc -cl bf.png bf.astc 6x6 -medium` ([ASTC Encoder](https://github.com/ARM-software/astc-encoder)) o
   `magick bf.png -define dds:mipmaps=0 -define dds:compression=dxt5 bf.dds` ([ImageMagick](https://imagemagick.org)).
 - **Lo que no lee:** los `.ktx2` con Basis Universal o Zstandard (con zlib sí), y los DDS que no son una imagen plana.
@@ -516,6 +518,8 @@ con ejemplos.
   `README.md`; los errores del 3D en este engine se avisan acá, no a FoxLite.
 - **texture2ddecoder** ([K0lb3](https://github.com/K0lb3/texture2ddecoder), con código de Ishotihadus, Perfare y Maratyszcza, MIT;
   `source/flux/vendor/texture2ddecoder`): abre las texturas comprimidas que la tarjeta de video no lee.
+- **stb_dxt** ([Fabian Giesen y Sean Barrett](https://github.com/nothings/stb), dominio público o MIT; `source/flux/vendor/stb_dxt`): las
+  pasa a DXT en la PC.
 - **parallaxLT** ([It'z Miles](https://github.com/GO-Miles/parallaxLT), Apache 2.0; `source/flux/vendor/parallaxlt`): los pisos y paredes de
   `makeParallaxSprite`.
 - **flixel-perspective** ([Blossomical](https://github.com/Blossomical/flixel-perspective), MIT) y **FlxPerspective**

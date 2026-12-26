@@ -25,6 +25,11 @@ class FluxTextureFile
    */
   public var premultiplied(default, null):Bool = false;
 
+  /**
+   * Lo más grande que lee una tarjeta de video. Un tamaño mayor es de un archivo dañado.
+   */
+  static inline final MAX_SIZE:Int = 16384;
+
   function new(width:Int, height:Int, format:FluxTextureFormat, data:Bytes)
   {
     this.width = width;
@@ -46,7 +51,7 @@ class FluxTextureFile
       case 0x58544BAB: bytes.get(5) == '2'.code ? readKTX2(bytes) : readKTX(bytes);
       default: throw 'no es un archivo DDS, KTX ni ASTC';
     }
-    if (file.width <= 0 || file.height <= 0) throw 'el tamaño de la imagen no es válido';
+    if (file.width <= 0 || file.height <= 0 || file.width > MAX_SIZE || file.height > MAX_SIZE) throw 'el tamaño de la imagen no es válido';
     var size:Int = file.format.size(file.width, file.height);
     if (file.data.length < size) throw 'el archivo está cortado';
     if (file.data.length > size) file.data = file.data.sub(0, size);
@@ -62,7 +67,10 @@ class FluxTextureFile
 
   static function readASTC(bytes:Bytes):FluxTextureFile
   {
-    return new FluxTextureFile(bytes.getUInt16(7) | (bytes.get(9) << 16), bytes.getUInt16(10) | (bytes.get(12) << 16), ASTC(bytes.get(4), bytes.get(5)),
+    var blockX:Int = bytes.get(4);
+    var blockY:Int = bytes.get(5);
+    if (blockX < 4 || blockX > 12 || blockY < 4 || blockY > 12 || bytes.get(6) != 1) throw 'los bloques de este ASTC no se pueden usar';
+    return new FluxTextureFile(bytes.getUInt16(7) | (bytes.get(9) << 16), bytes.getUInt16(10) | (bytes.get(12) << 16), ASTC(blockX, blockY),
       part(bytes, 16));
   }
 
