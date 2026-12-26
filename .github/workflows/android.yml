@@ -28,7 +28,7 @@ jobs:
     env:
       NDK: 29.0.13113456 # la que pide docs/COMPILING_MOBILE.md
       HXCPP_COMPILE_CACHE: /home/runner/hxcpp-cache
-      HXCPP_CACHE_MB: '5000'
+      HXCPP_CACHE_MB: '20000'
       GIT_TERMINAL_PROMPT: '0'
       # Sin lo que necesita claves de The Funkin' Crew (anuncios, compras, Newgrounds) o ser la app de Google Play, y solo para 64 bits
       SIN: >-
