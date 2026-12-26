@@ -69,6 +69,13 @@ class PsychFields
   {
     if (obj == null) return UNHANDLED;
     if (Std.isOfType(obj, PsychPlay)) return (obj : PsychPlay).getMember(field);
+    #if (FEATURE_PSYCH_MODS && sys && HSCRIPT_IMPROVED_ALLOWED)
+    if (flux.codename.CodenameGame.active())
+    {
+      var value:Dynamic = flux.codename.CodenameObjects.CodenameNames.get(obj, field);
+      if (value != UNHANDLED) return value;
+    }
+    #end
     if (Std.isOfType(obj, PsychNoteView)) return PsychNotes.getNoteField((obj : PsychNoteView).data, (obj : PsychNoteView).mustPress, null, field);
     if (Std.isOfType(obj, NoteSprite))
     {
@@ -95,6 +102,9 @@ class PsychFields
   {
     if (obj == null) return false;
     if (Std.isOfType(obj, PsychPlay)) return (obj : PsychPlay).setMember(field, value);
+    #if (FEATURE_PSYCH_MODS && sys && HSCRIPT_IMPROVED_ALLOWED)
+    if (flux.codename.CodenameGame.active() && flux.codename.CodenameObjects.CodenameNames.set(obj, field, value)) return true;
+    #end
     if (Std.isOfType(obj, PsychNoteView)) return PsychNotes.setNoteField((obj : PsychNoteView).data, null, field, value);
     if (Std.isOfType(obj, NoteSprite))
     {

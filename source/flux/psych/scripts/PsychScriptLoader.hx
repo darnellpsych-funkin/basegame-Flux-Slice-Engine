@@ -116,6 +116,9 @@ class PsychScriptLoader
 
   public static function isHScriptSide(path:Null<String>):Bool
   {
+    #if (FEATURE_PSYCH_MODS && sys && HSCRIPT_IMPROVED_ALLOWED)
+    if (path != null && flux.codename.CodenameScript.isScript(path)) return true;
+    #end
     return extensionOf(path) != null;
   }
 
@@ -151,6 +154,9 @@ class PsychScriptLoader
   {
     PsychScriptPreset.init();
     var make:Null<(String, String) -> FluxScript> = languages.get(extension);
+    #if (FEATURE_PSYCH_MODS && sys && HSCRIPT_IMPROVED_ALLOWED)
+    if (flux.codename.CodenameScript.isScript(origin)) make = (path, text) -> new flux.codename.CodenameScript(path, text);
+    #end
     if (make == null) return null;
 
     var script:FluxScript = make(origin, code);
@@ -160,6 +166,9 @@ class PsychScriptLoader
     else
     #end
     PsychScriptPreset.apply(script, parentLua);
+    #if (FEATURE_PSYCH_MODS && sys && HSCRIPT_IMPROVED_ALLOWED)
+    if (Std.isOfType(script, flux.codename.CodenameScript)) flux.codename.CodenameObjects.apply(script);
+    #end
     if (setup != null) setup(script);
     if (!script.execute())
     {

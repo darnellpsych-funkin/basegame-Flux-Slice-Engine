@@ -120,6 +120,8 @@ class PsychConvert
 
     // Psych esconde a GF si el escenario lo pide o si el oponente es una GF (como en Tutorial).
     if ((stageJson != null && stageJson.hide_girlfriend == true) || opponent.startsWith('gf')) girlfriend = '';
+    // En los mods de Codename, GF está solo si tiene su `strumLine`.
+    if (main.hideGirlfriend == true) girlfriend = '';
     var hasGirlfriend:Bool = girlfriend != '';
 
     //
@@ -138,10 +140,12 @@ class PsychConvert
       var opponentFile:String = characterVocals(fs, opponent, 'Opponent');
       var hasPlayer:Bool = voicesExist(fs, mod, info.id, '-$playerFile');
       var hasOpponent:Bool = voicesExist(fs, mod, info.id, '-$opponentFile');
-      if (hasPlayer || hasOpponent)
+      // Las voces de los personajes de más de un mod de Codename.
+      var extra:Array<String> = Std.isOfType(main.extraVocals, Array) ? main.extraVocals : [];
+      if (hasPlayer || hasOpponent || extra.length > 0)
       {
         playerVocals = hasPlayer ? [playerFile] : (voicesExist(fs, mod, info.id, '') ? [LEGACY_VOICES] : []);
-        opponentVocals = hasOpponent ? [opponentFile] : [];
+        opponentVocals = (hasOpponent ? [opponentFile] : []).concat(extra);
       }
     }
 
@@ -157,6 +161,8 @@ class PsychConvert
     var beat:Float = 0;
     for (section in mainSections)
     {
+      // Las de los charts de Codename dicen en qué momento empiezan.
+      if (section != null) position = PsychMods.float(section.startTime, position);
       if (section != null && section.changeBPM == true)
       {
         var newBpm:Float = PsychMods.float(section.bpm, currentBpm);
@@ -221,7 +227,10 @@ class PsychConvert
         applyCameraEvent(cameraEvents[cameraIndex++]);
       if (forced || section == null) continue;
       var target:Int = (hasGirlfriend && section.gfSection == true) ? 2 : (section.mustHitSection == true ? 0 : 1);
-      events.push(new SongEventData(time, 'FocusCamera', {char: target}));
+      var focus:Dynamic = {char: target};
+      // Los mods de Codename dicen cómo se mueve la cámara.
+      if (section.cameraMove != null) for (field in Reflect.fields(section.cameraMove)) Reflect.setField(focus, field, Reflect.field(section.cameraMove, field));
+      events.push(new SongEventData(time, 'FocusCamera', focus));
     }
     while (cameraIndex < cameraEvents.length)
       applyCameraEvent(cameraEvents[cameraIndex++]);
@@ -633,27 +642,31 @@ class PsychConvert
     data.props = props;
     data.characters = {
       bf: stageCharacter('bf', PsychMods.floats(json.boyfriend, [770, 100]), PsychMods.floats(json.camera_boyfriend, [0, 0]), zIndex.get('bf'),
-        [1, 1]),
+        [1, 1], json.codename?.bf),
       dad: stageCharacter('dad', PsychMods.floats(json.opponent, [100, 100]), PsychMods.floats(json.camera_opponent, [0, 0]), zIndex.get('dad'),
-        [1, 1]),
+        [1, 1], json.codename?.dad),
       gf: stageCharacter('gf', PsychMods.floats(json.girlfriend, [400, 130]), PsychMods.floats(json.camera_girlfriend, [0, 0]), zIndex.get('gf'),
-        [0.95, 0.95])
+        [0.95, 0.95], json.codename?.gf)
     };
     return new json2object.JsonWriter<StageData>(true).write(data, '  ');
   }
 
-  static function stageCharacter(role:String, base:Array<Float>, camera:Array<Float>, zIndex:Int, scroll:Array<Float>):StageDataCharacter
+  /**
+   * @param extra lo que dicen los escenarios de Codename y los de Psych no: `scroll`, `scale`, `alpha` y `angle`
+   */
+  static function stageCharacter(role:String, base:Array<Float>, camera:Array<Float>, zIndex:Int, scroll:Array<Float>,
+      ?extra:Dynamic):StageDataCharacter
   {
     var feet:Array<Float> = PsychMods.DEFAULT_FEET.get(role);
     var cameraBase:Array<Float> = PsychMods.CAMERA_BASE.get(role);
     return {
       zIndex: zIndex,
       position: [base[0] + feet[0], base[1] + feet[1]],
-      scale: 1,
+      scale: PsychMods.float(extra?.scale, 1),
       cameraOffsets: [cameraBase[0] + camera[0], cameraBase[1] + camera[1]],
-      scroll: scroll,
-      alpha: 1,
-      angle: 0
+      scroll: PsychMods.floats(extra?.scroll, scroll),
+      alpha: PsychMods.float(extra?.alpha, 1),
+      angle: PsychMods.float(extra?.angle, 0)
     };
   }
 
@@ -696,13 +709,14 @@ class PsychConvert
       flipY: object.flipY == true,
       scale: square ? Right(scale) : (scale[0] == scale[1] ? Left(scale[0]) : Right(scale)),
       alpha: PsychMods.float(object.alpha, 1),
-      danceEvery: 0,
+      // (`danceEvery` y `blend` solo los traen los de Codename)
+      danceEvery: PsychMods.float(object.danceEvery, 0),
       scroll: PsychMods.floats(object.scroll, [1, 1]),
       animations: animations,
       startingAnimation: animations.length > 0 ? PsychMods.string(object.firstAnimation, animations[0].name) : null,
       animType: 'sparrow',
       angle: PsychMods.float(object.angle, 0),
-      blend: '',
+      blend: PsychMods.string(object.blend, ''),
       color: square ? '#FFFFFF' : PsychMods.color(object.color, '#FFFFFF')
     };
   }
@@ -760,7 +774,12 @@ class PsychConvert
       songs: songs,
       background: hasBackground ? backgroundImage : '#F9CF51'
     };
-    return new json2object.JsonWriter<LevelData>(true).write(data, '  ');
+    var text:String = new json2object.JsonWriter<LevelData>(true).write(data, '  ');
+    if (props.length > 0) return text;
+    // Una lista vacía no se escribe, pero el juego la pide.
+    var written:Dynamic = haxe.Json.parse(text);
+    written.props = [];
+    return haxe.Json.stringify(written, null, '  ');
   }
 
   /**

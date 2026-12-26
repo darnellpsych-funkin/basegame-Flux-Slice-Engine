@@ -93,6 +93,10 @@ class PsychScriptModule extends Module
   {
     var instance:Null<PsychPlay> = play();
     if (instance == null || event.eventCanceled) return;
+    #if (FEATURE_PSYCH_MODS && sys && HSCRIPT_IMPROVED_ALLOWED)
+    flux.codename.CodenameScript.noteHit(instance, event);
+    if (event.eventCanceled) return;
+    #end
     PsychNotes.noteHit(instance, event);
   }
 
@@ -100,6 +104,10 @@ class PsychScriptModule extends Module
   {
     var instance:Null<PsychPlay> = play();
     if (instance == null || event.eventCanceled) return;
+    #if (FEATURE_PSYCH_MODS && sys && HSCRIPT_IMPROVED_ALLOWED)
+    flux.codename.CodenameScript.noteMiss(instance, event);
+    if (event.eventCanceled) return;
+    #end
     PsychNotes.noteMiss(instance, event);
   }
 
