@@ -140,10 +140,12 @@ class PsychConvert
       var opponentFile:String = characterVocals(fs, opponent, 'Opponent');
       var hasPlayer:Bool = voicesExist(fs, mod, info.id, '-$playerFile');
       var hasOpponent:Bool = voicesExist(fs, mod, info.id, '-$opponentFile');
-      if (hasPlayer || hasOpponent)
+      // Las voces de los personajes de más de un mod de Codename.
+      var extra:Array<String> = Std.isOfType(main.extraVocals, Array) ? main.extraVocals : [];
+      if (hasPlayer || hasOpponent || extra.length > 0)
       {
         playerVocals = hasPlayer ? [playerFile] : (voicesExist(fs, mod, info.id, '') ? [LEGACY_VOICES] : []);
-        opponentVocals = hasOpponent ? [opponentFile] : [];
+        opponentVocals = (hasOpponent ? [opponentFile] : []).concat(extra);
       }
     }
 
@@ -225,7 +227,10 @@ class PsychConvert
         applyCameraEvent(cameraEvents[cameraIndex++]);
       if (forced || section == null) continue;
       var target:Int = (hasGirlfriend && section.gfSection == true) ? 2 : (section.mustHitSection == true ? 0 : 1);
-      events.push(new SongEventData(time, 'FocusCamera', {char: target}));
+      var focus:Dynamic = {char: target};
+      // Los mods de Codename dicen cómo se mueve la cámara.
+      if (section.cameraMove != null) for (field in Reflect.fields(section.cameraMove)) Reflect.setField(focus, field, Reflect.field(section.cameraMove, field));
+      events.push(new SongEventData(time, 'FocusCamera', focus));
     }
     while (cameraIndex < cameraEvents.length)
       applyCameraEvent(cameraEvents[cameraIndex++]);
@@ -769,7 +774,12 @@ class PsychConvert
       songs: songs,
       background: hasBackground ? backgroundImage : '#F9CF51'
     };
-    return new json2object.JsonWriter<LevelData>(true).write(data, '  ');
+    var text:String = new json2object.JsonWriter<LevelData>(true).write(data, '  ');
+    if (props.length > 0) return text;
+    // Una lista vacía no se escribe, pero el juego la pide.
+    var written:Dynamic = haxe.Json.parse(text);
+    written.props = [];
+    return haxe.Json.stringify(written, null, '  ');
   }
 
   /**

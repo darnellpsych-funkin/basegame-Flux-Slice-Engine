@@ -256,8 +256,11 @@ class CodenameData
 				charNode('girlfriend', node);
 			case 'dad', 'opponent':
 				charNode('dad', node);
+			case 'character', 'char':
+				// el lugar de un personaje, con su nombre
+				att(node, 'name') == null ? null : charNode(att(node, 'name'), node);
 			default:
-				null; // ratings, use-extension, character extra...: más adelante
+				null; // ratings, use-extension...: no cambian nada en el juego base
 		}
 		if (result != null)
 		{
@@ -321,11 +324,15 @@ class CodenameData
 		{
 			case 'boyfriend': [770, 100, 1];
 			case 'girlfriend': [400, 130, 0.95];
-			default: [100, 100, 1];
+			case 'dad': [100, 100, 1];
+			default: [0, 0, 1];
 		}
 		var scroll:Null<Float> = float(node, 'scroll');
 		return {
-			kind: role,
+			kind: role == 'boyfriend' || role == 'girlfriend' || role == 'dad' ? role : 'character',
+			name: role,
+			spacingX: float(node, 'spacingx', 20),
+			spacingY: float(node, 'spacingy', 0),
 			x: float(node, 'x', defaults[0]),
 			y: float(node, 'y', defaults[1]),
 			scrollX: float(node, 'scrollx', scroll != null ? scroll : defaults[2]),
@@ -430,9 +437,9 @@ class CodenameData
 	 * - "Scroll Speed Change" -> "Change Scroll Speed"; "Camera Position" -> "Camera Follow Pos"
 	 *   (y se suelta en el próximo "Camera Movement")
 	 * - "Camera Zoom", "Camera Flash", "Camera Modulo Change", "HScript Call" y
-	 *   "Alt Animation Toggle" quedan con su nombre y todos los parámetros en JSON (los hace Flux)
-	 * - "Camera Movement" y "BPM Change" ya los pasa Moonchart a las secciones; "Time Signature Change" no se usa
-	 * - los demás (eventos de scripts) quedan con su nombre y los dos primeros parámetros
+	 *   "Alt Animation Toggle" quedan con su nombre y todos los parámetros en JSON (los hace CodenameEvents)
+	 * - "Camera Movement" y "BPM Change" ya los pasa CodenameCharts a las secciones; "Time Signature Change" no se usa
+	 * - los demás (eventos de scripts) quedan con su nombre y todos los parámetros en JSON
 	 *
 	 * @param lines las strumLines del chart (para saber de quién es cada una)
 	 * @param speed velocidad del chart; @param bpm el bpm (para pasar steps a segundos)
@@ -470,7 +477,7 @@ class CodenameData
 						forcedCamera = false;
 					}
 				case 'BPM Change', 'Time Signature Change', 'Unknown':
-					// las secciones y los BPM ya los arma Moonchart
+					// las secciones y los BPM ya los arma CodenameCharts
 				case 'Add Camera Zoom':
 					var amount:Dynamic = params.length > 0 ? params[0] : 0.015;
 					if (params.length > 1 && params[1] == 'camHUD') push('Add Camera Zoom', 0, amount);
@@ -479,10 +486,12 @@ class CodenameData
 					var amount:Dynamic = params.length > 0 ? params[0] : 0.015;
 					push('Add Camera Zoom', amount, amount);
 				case 'Play Animation':
-					push('Play Animation', params.length > 1 ? params[1] : 'hey', roleOf(lines, params.length > 0 ? params[0] : 0));
+					// (Los personajes de más, y los cambios a ellos, los maneja CodenameGame.)
+					var role:Null<String> = CodenameCharts.mainRole(lines, toInt(params[0]));
+					if (role != null) push('Play Animation', params.length > 1 ? params[1] : 'hey', role);
 				case 'Character Change':
-					if (params.length > 2 && toInt(params[1]) == 0) // solo el primer personaje de la strumLine
-						push('Change Character', roleOf(lines, params[0]), params[2]);
+					var role:Null<String> = CodenameCharts.mainRole(lines, toInt(params[0]));
+					if (role != null && params.length > 2 && toInt(params[1]) == 0) push('Change Character', role, params[2]);
 				case 'Scroll Speed Change':
 					var target:Float = params.length > 1 ? toFloat(params[1], 1) : 1;
 					var multiply:Bool = params.length > 5 && params[5] == true;
@@ -495,12 +504,13 @@ class CodenameData
 					push('Camera Follow Pos', params.length > 0 ? params[0] : 0, params.length > 1 ? params[1] : 0);
 				case 'Alt Animation Toggle':
 					alt.push({time: time, line: toInt(params.length > 2 ? params[2] : 0), enabled: params.length > 0 && params[0] == true});
-					// valor 2: de quién es la strumLine ("dad", "bf" o "gf"), para el idle -alt
-					result.push([time, [[name, haxe.Json.stringify(params), roleOf(lines, params.length > 2 ? params[2] : 0)]]]);
+					// valor 2: de quién es la strumLine ("dad", "bf", "gf" o "" si es de más), para el idle -alt
+					result.push([time, [[name, haxe.Json.stringify(params), CodenameCharts.mainRole(lines, toInt(params[2])) ?? '']]]);
 				case 'Camera Zoom', 'Camera Flash', 'Camera Modulo Change', 'HScript Call':
 					result.push([time, [[name, haxe.Json.stringify(params), '']]]);
 				default:
-					push(name, params.length > 0 ? params[0] : null, params.length > 1 ? params[1] : null);
+					// los eventos con script (data/events/) reciben todos los parámetros
+					result.push([time, [[name, haxe.Json.stringify(params), '']]]);
 			}
 		}
 		return {events: result, alt: alt};

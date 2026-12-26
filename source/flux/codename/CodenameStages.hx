@@ -21,6 +21,7 @@ class CodenameStages
     if (data == null) return null;
     var objects:Array<Dynamic> = [];
     var characters:Map<String, Dynamic> = [];
+    var layers:Map<String, Int> = [];
     for (node in (data.nodes : Array<Dynamic>))
     {
       // Los de `low-memory` son para la opción de "calidad baja", que V-Slice no tiene.
@@ -42,9 +43,20 @@ class CodenameStages
             color: hexColor(node.color, '#FFFFFF'),
             antialiasing: true
           });
-        case 'boyfriend' | 'girlfriend' | 'dad':
-          characters.set(node.kind, node);
-          objects.push({type: node.kind == 'boyfriend' ? 'boyfriendGroup' : (node.kind == 'girlfriend' ? 'gfGroup' : 'dadGroup')});
+        case 'boyfriend' | 'girlfriend' | 'dad' | 'character':
+          characters.set(node.name, node);
+          objects.push({
+            type: switch (node.kind)
+            {
+              case 'boyfriend': 'boyfriendGroup';
+              case 'girlfriend': 'gfGroup';
+              case 'dad': 'dadGroup';
+              // El lugar de un personaje de más: no se ve, pero ocupa su capa.
+              default: 'codenameSpot';
+            }
+          });
+          // (La capa que le pone `PsychConvert` a cada objeto.)
+          layers.set(node.name, objects.length * 10);
         default:
       }
     }
@@ -58,6 +70,18 @@ class CodenameStages
       var node:Dynamic = characters.get(role);
       return {scroll: [node.scrollX, node.scrollY], alpha: node.alpha ?? 1, angle: node.angle ?? 0, scale: node.scale ?? 1};
     }
+    // Todos los lugares, para los personajes de más (`CodenameLine`).
+    var spots:Dynamic = {};
+    for (name => node in characters)
+    {
+      var spot:Dynamic = extra(name);
+      spot.position = [node.x, node.y];
+      spot.spacing = [node.spacingX, node.spacingY];
+      spot.camera = [node.camX, node.camY];
+      spot.flip = node.flipX ?? (name == 'boyfriend');
+      spot.zIndex = layers.get(name);
+      Reflect.setField(spots, name, spot);
+    }
 
     return {
       directory: '',
@@ -69,13 +93,15 @@ class CodenameStages
       opponent: place('dad'),
       hide_girlfriend: false,
       camera_boyfriend: camera('boyfriend'),
-      camera_girlfriend: camera('girlfriend'),
+      // En Codename la cámara de GF va corrida igual que la del oponente; en Psych, no.
+      camera_girlfriend: [camera('girlfriend')[0] + 150, camera('girlfriend')[1] - 100],
       camera_opponent: camera('dad'),
       objects: objects,
       codename: {
         bf: extra('boyfriend'),
         gf: extra('girlfriend'),
         dad: extra('dad'),
+        spots: spots,
         start: (data.startCamX == null && data.startCamY == null) ? null : [data.startCamX ?? 0, data.startCamY ?? 0]
       }
     };

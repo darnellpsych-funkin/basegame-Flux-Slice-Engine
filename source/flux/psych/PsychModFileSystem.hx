@@ -328,7 +328,8 @@ class PsychModFileSystem extends SysZipFileSystem
 
   function virtualBytes(pathKey:String, file:PsychVirtualFile):Null<Bytes>
   {
-    if (file.alias != null) return super.getFileBytes(file.alias);
+    // (El otro nombre puede ser de un archivo que también se agregó: `Voices.ogg` de una canción de Codename.)
+    if (file.alias != null) return rawBytes(file.alias);
     if (generated.exists(pathKey)) return generated.get(pathKey);
 
     var bytes:Null<Bytes> = null;

@@ -62,11 +62,7 @@ class CodenameCharts
     if (events.length > 0) last = Math.max(last, PsychMods.float(events[events.length - 1].time));
 
     var beatsPerMeasure:Int = Std.int(PsychMods.float(metaValue('beatsPerMeasure'), 4));
-    var girlfriend:Null<String> = null;
-    for (line in lines)
-    {
-      if (line != opponent && line != player && CodenameData.roleOf([line], 0) == 'gf') girlfriend = girlfriend ?? firstCharacter(line);
-    }
+    var girlfriend:Null<String> = firstCharacter(girlfriendLine(lines));
 
     return {
       song: PsychMods.string(metaValue('displayName'), PsychMods.string(metaValue('name'), id)),
@@ -96,6 +92,33 @@ class CodenameCharts
       if (line != null && Std.int(PsychMods.float(line.type, OPPONENT)) == type) return line;
     }
     return null;
+  }
+
+  /**
+   * La `strumLine` de GF: la primera de más que está en su lugar.
+   */
+  public static function girlfriendLine(lines:Array<Dynamic>):Null<Dynamic>
+  {
+    var player:Null<Dynamic> = lineOf(lines, PLAYER);
+    var opponent:Null<Dynamic> = lineOf(lines, OPPONENT);
+    for (line in lines)
+    {
+      if (line == null || line == opponent || line == player || firstCharacter(line) == null) continue;
+      if (CodenameData.roleOf([line], 0) == 'gf') return line;
+    }
+    return null;
+  }
+
+  /**
+   * Quién es en el juego base el primer personaje de una `strumLine` (`dad`, `bf` o `gf`), o `null` si es de más.
+   */
+  public static function mainRole(lines:Array<Dynamic>, index:Int):Null<String>
+  {
+    var line:Null<Dynamic> = lines == null ? null : lines[index];
+    if (line == null) return null;
+    if (line == lineOf(lines, PLAYER)) return 'bf';
+    if (line == lineOf(lines, OPPONENT)) return 'dad';
+    return line == girlfriendLine(lines) ? 'gf' : null;
   }
 
   public static function firstCharacter(line:Dynamic):Null<String>
@@ -129,7 +152,7 @@ class CodenameCharts
       if (lane < 0) continue;
       var time:Float = PsychMods.float(note.time, 0);
       var type:Int = Std.int(PsychMods.float(note.type, 0));
-      var kind:String = type > 0 && type <= types.length ? PsychMods.string(types[type - 1], '') : '';
+      var kind:String = type > 0 && type <= types.length ? kindOf(PsychMods.string(types[type - 1], '')) : '';
       if (kind == '' && altAt(toggles, time)) kind = 'Alt Animation';
       var entry:Array<Dynamic> = [];
       entry.push(time);
@@ -137,6 +160,19 @@ class CodenameCharts
       entry.push(PsychMods.float(note.sLen, 0));
       entry.push(kind);
       output.push(entry);
+    }
+  }
+
+  /**
+   * Los tipos de nota que trae Codename, con el nombre que tienen en Psych.
+   */
+  public static function kindOf(name:String):String
+  {
+    return switch (name)
+    {
+      case 'No Anim Note': 'No Animation';
+      case 'Alt Anim Note': 'Alt Animation';
+      default: name;
     }
   }
 
@@ -157,6 +193,7 @@ class CodenameCharts
     // En qué pasos se corta, y a qué momento de la canción corresponde cada uno.
     var times:Map<Int, Float> = [];
     var focus:Map<Int, String> = [];
+    var moves:Map<Int, Dynamic> = [];
     var end:Int = Math.ceil(clock.stepAt(last)) + beatsPerMeasure * 4;
     var measure:Int = 0;
     while (measure < end)
@@ -173,6 +210,7 @@ class CodenameCharts
       var step:Int = Math.round(clock.stepAt(time));
       if (!times.exists(step)) times.set(step, time);
       focus.set(step, CodenameData.roleOf(lines, param(event, 0)));
+      moves.set(step, cameraMove(event));
     }
 
     var steps:Array<Int> = [for (step in times.keys()) step];
@@ -199,10 +237,33 @@ class CodenameCharts
         gfSection: role == 'gf',
         changeBPM: currentBpm != bpm,
         bpm: currentBpm,
-        startTime: start
+        startTime: start,
+        cameraMove: moves.get(step)
       });
       bpm = currentBpm;
     }
+    return result;
+  }
+
+  /**
+   * Cómo se mueve la cámara en un `Camera Movement`, con los nombres de `FocusCamera` del juego base: de a poco (la de
+   * siempre), de una vez, o con una curva.
+   */
+  static function cameraMove(event:Dynamic):Dynamic
+  {
+    var result:Dynamic = {};
+    var ease:String = PsychMods.string(param(event, 3), 'CLASSIC');
+    if (param(event, 1) == false) result.ease = 'INSTANT';
+    else if (ease != 'CLASSIC')
+    {
+      result.ease = ease;
+      result.easeDir = ease == 'linear' ? '' : PsychMods.string(param(event, 4), 'In');
+      result.duration = PsychMods.float(param(event, 2), 4);
+    }
+    var x:Float = PsychMods.float(param(event, 5), 0);
+    var y:Float = PsychMods.float(param(event, 6), 0);
+    if (x != 0) result.x = x;
+    if (y != 0) result.y = y;
     return result;
   }
 

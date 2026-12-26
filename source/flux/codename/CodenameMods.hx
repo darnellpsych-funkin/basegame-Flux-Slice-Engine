@@ -1,6 +1,7 @@
 package flux.codename;
 
 #if (FEATURE_PSYCH_MODS && sys)
+import flux.psych.PsychConvert;
 import flux.psych.PsychModFileSystem;
 import flux.psych.PsychModFileSystem.PsychMod;
 import flux.psych.PsychMods;
@@ -116,7 +117,7 @@ class CodenameMods
     for (folder in fs.rawList(mod.file('songs')))
     {
       var base:String = mod.file('songs/$folder');
-      var song:CodenameSong = {folder: folder, path: base, charts: [], meta: '$base/meta.json', events: '$base/events.json'};
+      var song:CodenameSong = {folder: folder, path: base, charts: [], meta: '$base/meta.json', events: '$base/events.json', voices: false};
       for (file in fs.rawList('$base/charts'))
       {
         if (!file.toLowerCase().endsWith('.json')) continue;
@@ -133,7 +134,11 @@ class CodenameMods
       {
         var lower:String = file.toLowerCase();
         if (lower == 'inst.ogg') fs.addSourceAlias(mod.file('songs/$id/Inst.ogg'), '$base/song/$file');
-        else if (lower == 'voices.ogg') fs.addSourceAlias(mod.file('songs/$id/Voices.ogg'), '$base/song/$file');
+        else if (lower == 'voices.ogg')
+        {
+          song.voices = true;
+          fs.addSourceAlias(mod.file('songs/$id/Voices.ogg'), '$base/song/$file');
+        }
       }
     }
   }
@@ -146,19 +151,32 @@ class CodenameMods
     var data:Dynamic = PsychMods.parseJson(fs.readText(path));
     if (data == null || !Std.isOfType(data.strumLines, Array)) return null;
     var lines:Array<Dynamic> = data.strumLines;
-    for (type => name in [CodenameCharts.PLAYER => 'Player', CodenameCharts.OPPONENT => 'Opponent'])
+    // Las voces que no son ni del jugador ni del oponente.
+    var extraVocals:Array<String> = [];
+    var separate:Bool = false;
+    for (i in 0...lines.length)
     {
-      var line:Dynamic = CodenameCharts.lineOf(lines, type);
-      var character:Null<String> = CodenameCharts.firstCharacter(line);
-      if (character != null && !sides.exists(character)) sides.set(character, type == CodenameCharts.PLAYER);
-      var suffix:String = PsychMods.string(line?.vocalsSuffix, '');
-      if (suffix != '' && fs.rawExists('${song.path}/song/Voices$suffix.ogg'))
+      var line:Dynamic = lines[i];
+      if (line == null) continue;
+      var role:Null<String> = CodenameCharts.mainRole(lines, i);
+      for (character in (Std.isOfType(line.characters, Array) ? line.characters : []))
       {
-        fs.addSourceAlias(mod.file('songs/$id/Voices-$name.ogg'), '${song.path}/song/Voices$suffix.ogg');
+        if (character != null && !sides.exists(character)) sides.set(character, CodenameData.roleOf([line], 0) == 'bf');
       }
+      var suffix:String = PsychMods.string(line.vocalsSuffix, '');
+      if (suffix == '' || !fs.rawExists('${song.path}/song/Voices$suffix.ogg')) continue;
+      var name:String = role == 'bf' ? 'Player' : (role == 'dad' ? 'Opponent' : 'Extra$i');
+      fs.addSourceAlias(mod.file('songs/$id/Voices-$name.ogg'), '${song.path}/song/Voices$suffix.ogg');
+      if (role == 'bf') separate = true;
+      if (role != 'bf' && role != 'dad') extraVocals.push(name);
     }
+    // En Codename `Voices.ogg` suena siempre, aunque el jugador tenga la suya aparte.
+    if (separate && song.voices) extraVocals.push(PsychConvert.LEGACY_VOICES);
+
     var extra:Dynamic = PsychMods.parseJson(fs.readText(song.events));
-    return CodenameCharts.toPsych(data, fs.readJson(song.meta), Std.isOfType(extra?.events, Array) ? extra.events : null, song.folder);
+    var result:Dynamic = CodenameCharts.toPsych(data, fs.readJson(song.meta), Std.isOfType(extra?.events, Array) ? extra.events : null, song.folder);
+    if (result != null) result.extraVocals = extraVocals;
+    return result;
   }
 
   static function character(fs:PsychModFileSystem, mod:PsychMod, id:String):Dynamic
@@ -262,5 +280,10 @@ typedef CodenameSong =
 
   var meta:String;
   var events:String;
+
+  /**
+   * Si tiene `Voices.ogg`, la voz de todos juntos.
+   */
+  var voices:Bool;
 }
 #end

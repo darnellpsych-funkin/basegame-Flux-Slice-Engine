@@ -161,6 +161,10 @@ class PsychPlay
     var scripts:Array<String> = play.findScripts();
     // Los globales (`.luajg`, `.gdg`) también usan las llamadas de Psych.
     var globals:Bool = #if FLUX_SCRIPTS_ALLOWED flux.scripting.FluxScriptModule.hasGlobals() #else false #end;
+    #if (FEATURE_PSYCH_MODS && sys && HSCRIPT_IMPROVED_ALLOWED)
+    // En las canciones de Codename hace falta siempre: pone los personajes de más.
+    if (flux.codename.CodenameScript.currentMod() != null) globals = true;
+    #end
     if (scripts.length == 0 && !globals) return;
 
     instance = play;
@@ -192,6 +196,9 @@ class PsychPlay
     if (instance == null) return;
     // El juego base vuelve a la velocidad normal en cada cambio de cámara; en Psych `cameraSpeed` queda.
     if (instance.cameraRate != 1 && FlxG.camera.followLerp > 0) FlxG.camera.followLerp = Constants.DEFAULT_CAMERA_FOLLOW_RATE * instance.cameraRate;
+    #if (FEATURE_PSYCH_MODS && sys && HSCRIPT_IMPROVED_ALLOWED)
+    if (flux.codename.CodenameGame.active()) flux.codename.CodenameGame.get().moveCamera();
+    #end
     instance.callOnScripts('onUpdatePost', [elapsed]);
   }
 
@@ -255,6 +262,9 @@ class PsychPlay
       FluxInput.onGhostTap.remove(play.ghostTap);
       instance = null;
     }
+    #if (FEATURE_PSYCH_MODS && sys && HSCRIPT_IMPROVED_ALLOWED)
+    flux.codename.CodenameScript.reset();
+    #end
     clearVariables();
     PsychFields.reset();
   }
@@ -304,7 +314,15 @@ class PsychPlay
     {
       if (!events.contains(event.name)) events.push(event.name);
     }
-    return PsychScripts.scriptsForSong(songId, stageNames, characters, noteTypes, events);
+    var scripts:Array<String> = PsychScripts.scriptsForSong(songId, stageNames, characters, noteTypes, events);
+    #if (FEATURE_PSYCH_MODS && sys && HSCRIPT_IMPROVED_ALLOWED)
+    var codename = flux.codename.CodenameScript.currentMod();
+    if (codename != null)
+    {
+      return flux.codename.CodenameScript.find(codename, songId, game.currentDifficulty, stageNames, characters, noteTypes, events).concat(scripts);
+    }
+    #end
+    return scripts;
   }
 
   /**
@@ -349,6 +367,10 @@ class PsychPlay
     setupStage();
 
     var zoomReady:Bool = false;
+    #if (FEATURE_PSYCH_MODS && sys && HSCRIPT_IMPROVED_ALLOWED)
+    if (flux.codename.CodenameScript.currentMod() != null) flux.codename.CodenameGame.get();
+    flux.codename.CodenameScript.loading = true;
+    #end
     for (script in scripts)
     {
       // En Psych la cámara toma `defaultCamZoom` después de los scripts de `scripts/`, el escenario y los personajes.
@@ -359,6 +381,9 @@ class PsychPlay
       }
       startScript(script);
     }
+    #if (FEATURE_PSYCH_MODS && sys && HSCRIPT_IMPROVED_ALLOWED)
+    flux.codename.CodenameScript.createAll();
+    #end
     if (!zoomReady) snapZoom();
 
     for (event in psychEvents())
@@ -520,6 +545,9 @@ class PsychPlay
     var script:Null<flux.scripting.FluxScript> = flux.psych.scripts.PsychScriptLoader.create(path);
     if (script == null) return false;
     hscriptArray.push(script);
+    #if (FEATURE_PSYCH_MODS && sys && HSCRIPT_IMPROVED_ALLOWED)
+    if (flux.codename.CodenameScript.loading && Std.isOfType(script, flux.codename.CodenameScript)) return true;
+    #end
     if (script.exists('onCreate')) script.call('onCreate');
     return true;
     #else
@@ -535,6 +563,9 @@ class PsychPlay
     pendingReload = false;
     callOnScripts('onDestroy');
     stopScripts();
+    #if (FEATURE_PSYCH_MODS && sys && HSCRIPT_IMPROVED_ALLOWED)
+    flux.codename.CodenameScript.reset();
+    #end
     var kept:Map<String, Dynamic> = new Map<String, Dynamic>();
     for (key => value in variables)
     {
@@ -1104,6 +1135,9 @@ class PsychPlay
       callOnScripts('onUpdatePost', [elapsed]);
       return;
     }
+    #if (FEATURE_PSYCH_MODS && sys && HSCRIPT_IMPROVED_ALLOWED)
+    if (flux.codename.CodenameGame.active()) flux.codename.CodenameGame.get().update();
+    #end
     PsychNotes.followStrums();
     PsychNotes.updateSustains(this);
   }
@@ -1260,6 +1294,9 @@ class PsychPlay
     var note = event.note;
     if (note == null || note.noteData == null) return;
     PsychNotes.noteIncoming(note);
+    #if (FEATURE_PSYCH_MODS && sys && HSCRIPT_IMPROVED_ALLOWED)
+    flux.codename.CodenameScript.noteCreated(note);
+    #end
     var lane:Int = note.noteData.getDirection();
     var kind:String = note.noteData.kind ?? '';
     if (kind == 'noanim') kind = 'No Animation';
@@ -1374,6 +1411,9 @@ class PsychPlay
       default: 'boyfriendName';
     };
     setOnScripts(name, newId);
+    #if (FEATURE_PSYCH_MODS && sys && HSCRIPT_IMPROVED_ALLOWED)
+    if (flux.codename.CodenameGame.active()) flux.codename.CodenameGame.get().characterChanged(role);
+    #end
     startCharacterScripts(newId);
   }
 
@@ -2193,6 +2233,10 @@ class PsychPlay
       var path:Null<String> = PsychScripts.findModFile('characters/$id$ext');
       if (path != null && !isRunning(path)) startScript(path);
     }
+    #if (FEATURE_PSYCH_MODS && sys && HSCRIPT_IMPROVED_ALLOWED)
+    var own:Null<String> = flux.codename.CodenameScript.findCharacter(id);
+    if (own != null && !isRunning(own)) startScript(own);
+    #end
   }
 
   public function gameplaySettings():Map<String, Dynamic>
