@@ -4,7 +4,7 @@
 - **Android** (`…-android.apk`): celulares de 64 bits con Android 9 o más nuevo. Se instala con el nombre *SK Slice*, aparte del oficial. El `…-android.zip` es el mismo APK con un `LEEME.txt`.
 
 **Qué trae**
-- Mods de V-Slice y de Psych Engine, sin convertir nada: con sus flechas, sus shaders y la vista de Psych.
+- Mods de V-Slice, de Psych Engine y de Codename Engine, sin convertir nada: con sus flechas, sus shaders y sus scripts.
 - Texturas comprimidas en los mods (`.dds`, `.ktx`, `.ktx2` y `.astc`), que ocupan mucha menos memoria. Las de teléfono también sirven en la PC.
 - Scripts en Lua, Luau, LuaJ, HScript, GDScript y los demás lenguajes de Flux.
 - 3D en los scripts, con FoxLite.

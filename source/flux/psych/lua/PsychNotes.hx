@@ -753,7 +753,8 @@ class PsychNotes
     else
     {
       game.callOnNoteScripts('opponentNoteHitPre', args, note);
-      game.opponentSang();
+      // (Un script de Codename puede pedir que la cámara no empiece a dar golpes.)
+      if (noteValue(data, 'enableCamZooming') != false) game.opponentSang();
       game.callOnNoteScripts('opponentNoteHit', args, note);
     }
   }
@@ -890,7 +891,7 @@ class PsychNotes
           else
           {
             game.callOnNoteScripts('opponentNoteHitPre', args, hold);
-            game.opponentSang();
+            if (noteValue(data, 'enableCamZooming') != false) game.opponentSang();
             game.callOnNoteScripts('opponentNoteHit', args, hold);
           }
         }

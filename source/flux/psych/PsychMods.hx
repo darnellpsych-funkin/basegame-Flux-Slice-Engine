@@ -171,6 +171,7 @@ class PsychMods
     gameOverChars.clear();
     #if sys
     PsychNoteStyle.reset();
+    flux.codename.CodenameMods.reset();
     #end
   }
 

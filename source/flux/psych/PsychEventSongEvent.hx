@@ -94,6 +94,11 @@ class PsychEventSongEvent extends SongEvent
     var number1:Float = Std.parseFloat(value1.trim());
     var number2:Float = Std.parseFloat(value2.trim());
 
+    #if (FEATURE_PSYCH_LUA && FEATURE_PSYCH_MODS && sys && HSCRIPT_IMPROVED_ALLOWED)
+    // Un script de Codename puede cancelar un evento antes de que se haga.
+    if (flux.codename.CodenameGame.active() && !flux.codename.CodenameGame.get().allows(data.time, name)) return;
+    #end
+
     try
     {
       switch (name)
@@ -181,7 +186,10 @@ class PsychEventSongEvent extends SongEvent
           if (value1.trim() != '') FunkinSound.playOnce(Paths.sound(value1.trim()), volume);
 
         default:
-          // Eventos de escenarios de Psych o con script (`custom_events/`): los ven los scripts abajo.
+          // Los de Codename Engine. Los demás son de escenarios de Psych o con script (`custom_events/`): los ven los scripts abajo.
+          #if (FEATURE_PSYCH_MODS && sys)
+          flux.codename.CodenameEvents.handle(game, name, value1, value2);
+          #end
       }
     }
     catch (e)

@@ -1147,7 +1147,12 @@ class PlayState extends MusicBeatSubState
         if (opponentStrumline.notes.length == 0) opponentStrumline.updateNotes();
         playerStrumline.vwooshInNotes();
         opponentStrumline.vwooshInNotes();
+        #if FEATURE_PSYCH_LUA
+        // Flux Slice: al reintentar también empieza la cuenta regresiva para los scripts (`onCountdownStarted`).
+        if (Countdown.performCountdown()) flux.psych.lua.PsychPlay.onCountdownStarted();
+        #else
         Countdown.performCountdown();
+        #end
       });
 
       // Stops any existing countdown.

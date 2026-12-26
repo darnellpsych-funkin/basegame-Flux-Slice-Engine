@@ -5,6 +5,7 @@ import flixel.FlxCamera;
 import flixel.math.FlxPoint;
 import funkin.data.character.CharacterData;
 import funkin.play.PlayState;
+import funkin.play.character.BaseCharacter;
 import funkin.play.character.MultiSparrowCharacter;
 import funkin.play.stage.Stage;
 
@@ -26,6 +27,12 @@ class PsychCharacter extends MultiSparrowCharacter
   {
     return data != null && Reflect.hasField(data, 'psych');
   }
+
+  /**
+   * Los personajes de Codename avisan a sus scripts antes de bailar, cantar o cambiar de animación (`onDance`,
+   * `onPlaySingAnim`, `onPlayAnim`). Lo conecta `CodenameGame`; devuelve `false` si un script lo canceló.
+   */
+  public static var announce:Null<(BaseCharacter, String, Dynamic) -> Bool> = null;
 
   var psychPosition:Array<Float>;
   var psychCamera:Array<Float>;
@@ -147,6 +154,44 @@ class PsychCharacter extends MultiSparrowCharacter
     var stage:Null<Stage> = PlayState.instance?.currentStage;
     if (stage != null) adjust = PsychMods.cameraAdjust(stage.id, role, stageCamera(stage, role));
     this.cameraFocusPoint = new FlxPoint(middleX + cameraX + adjust[0], middleY + psychCamera[1] + adjust[1]);
+  }
+
+  override function dance(force:Bool = false):Void
+  {
+    if (announce != null && !isDead)
+    {
+      var current:String = getCurrentAnimation();
+      var busy:Bool = !force
+        && (isSinging() || (!current.startsWith('dance') && !current.startsWith('idle') && !isAnimationFinished()));
+      if (busy || !announce(this, 'onDance', {danced: false})) return;
+    }
+    super.dance(force);
+  }
+
+  override public function playAnimation(name:String, restart:Bool = false, ignoreOther:Bool = false, reversed:Bool = false):Void
+  {
+    if (announce != null)
+    {
+      var event:Dynamic = {animName: name, force: restart, reverse: reversed, startingFrame: 0, context: ignoreOther ? 'LOCK' : null};
+      if (!announce(this, 'onPlayAnim', event)) return;
+      name = event.animName;
+      restart = event.force;
+      reversed = event.reverse;
+    }
+    super.playAnimation(name, restart, ignoreOther, reversed);
+  }
+
+  override public function playSingAnimation(dir:funkin.play.notes.NoteDirection, miss:Bool = false, ?suffix:String = ''):Void
+  {
+    if (announce != null)
+    {
+      var event:Dynamic = {direction: (dir : Int), suffix: suffix == '' ? '' : '-$suffix', context: miss ? 'MISS' : 'SING', force: true, reversed: false, frame: 0};
+      if (!announce(this, 'onPlaySingAnim', event)) return;
+      dir = funkin.play.notes.NoteDirection.fromInt(event.direction);
+      suffix = event.suffix == null ? '' : Std.string(event.suffix);
+      if (suffix.startsWith('-')) suffix = suffix.substr(1);
+    }
+    super.playSingAnimation(dir, miss, suffix);
   }
 
   /**
