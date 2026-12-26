@@ -1,0 +1,31 @@
+{
+ "songs": [
+  [
+   "Prueba Psych",
+   "cubo",
+   [
+    90,
+    160,
+    255
+   ]
+  ]
+ ],
+ "weekCharacters": [
+  "",
+  "bf",
+  "gf"
+ ],
+ "weekBackground": "",
+ "weekBefore": "tutorial",
+ "storyName": "Semana de prueba",
+ "weekName": "Semana de prueba",
+ "freeplayColor": [
+  90,
+  160,
+  255
+ ],
+ "startUnlocked": true,
+ "hideStoryMode": false,
+ "hideFreeplay": false,
+ "difficulties": "Normal, Hard"
+}

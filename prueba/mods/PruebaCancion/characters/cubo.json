@@ -1,0 +1,78 @@
+{
+ "image": "characters/cubo",
+ "scale": 1,
+ "sing_duration": 4,
+ "healthicon": "cubo",
+ "position": [
+  0,
+  300
+ ],
+ "camera_position": [
+  0,
+  0
+ ],
+ "flip_x": false,
+ "no_antialiasing": false,
+ "healthbar_colors": [
+  90,
+  160,
+  255
+ ],
+ "animations": [
+  {
+   "anim": "idle",
+   "name": "quieto",
+   "fps": 24,
+   "loop": false,
+   "indices": [],
+   "offsets": [
+    0,
+    0
+   ]
+  },
+  {
+   "anim": "singLEFT",
+   "name": "izquierda",
+   "fps": 24,
+   "loop": false,
+   "indices": [],
+   "offsets": [
+    0,
+    0
+   ]
+  },
+  {
+   "anim": "singDOWN",
+   "name": "abajo",
+   "fps": 24,
+   "loop": false,
+   "indices": [],
+   "offsets": [
+    0,
+    0
+   ]
+  },
+  {
+   "anim": "singUP",
+   "name": "arriba",
+   "fps": 24,
+   "loop": false,
+   "indices": [],
+   "offsets": [
+    0,
+    0
+   ]
+  },
+  {
+   "anim": "singRIGHT",
+   "name": "derecha",
+   "fps": 24,
+   "loop": false,
+   "indices": [],
+   "offsets": [
+    0,
+    0
+   ]
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+{
+ "name": "Prueba de cancion",
+ "description": "Una cancion hecha con tonos",
+ "restart": false,
+ "runsGlobally": false,
+ "color": [
+  90,
+  160,
+  255
+ ]
+}

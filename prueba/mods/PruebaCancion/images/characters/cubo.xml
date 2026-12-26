@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="cubo.png">
+	<SubTexture name="quieto0000" x="0" y="0" width="260" height="380"/>
+	<SubTexture name="izquierda0000" x="260" y="0" width="260" height="380"/>
+	<SubTexture name="abajo0000" x="520" y="0" width="260" height="380"/>
+	<SubTexture name="arriba0000" x="780" y="0" width="260" height="380"/>
+	<SubTexture name="derecha0000" x="1040" y="0" width="260" height="380"/>
+</TextureAtlas>

@@ -1,0 +1,5 @@
+var n = 1
+n += 41
+function onCreatePost()
+	debugPrint(`luajx funciona: {n}`)
+end
