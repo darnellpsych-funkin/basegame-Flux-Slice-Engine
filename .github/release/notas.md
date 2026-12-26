@@ -1,11 +1,11 @@
-**basegame Flux Slice Engine**: Friday Night Funkin' (0.8.7) con todo lo de Flux Slice hasta hoy.
+**basegame SK Slice Engine** (antes *basegame Flux Slice Engine*): Friday Night Funkin' (0.8.7) con todo lo del engine hasta hoy.
 
 - **PC** (`…-windows.zip`): Windows 10 u 11 de 64 bits. Se descomprime en una carpeta y se abre `Funkin.exe`; no hay que instalar nada.
-- **Android** (`…-android.apk`): celulares de 64 bits con Android 9 o más nuevo. Se instala con el nombre *Flux Slice*, aparte del oficial. El `…-android.zip` es el mismo APK con un `LEEME.txt`.
+- **Android** (`…-android.apk`): celulares de 64 bits con Android 9 o más nuevo. Se instala con el nombre *SK Slice*, aparte del oficial. El `…-android.zip` es el mismo APK con un `LEEME.txt`.
 
 **Qué trae**
 - Mods de V-Slice y de Psych Engine, sin convertir nada: con sus flechas, sus shaders y la vista de Psych.
-- Texturas comprimidas en los mods (`.dds`, `.ktx`, `.ktx2` y `.astc`), que ocupan mucha menos memoria.
+- Texturas comprimidas en los mods (`.dds`, `.ktx`, `.ktx2` y `.astc`), que ocupan mucha menos memoria. Las de teléfono también sirven en la PC.
 - Scripts en Lua, Luau, LuaJ, HScript, GDScript y los demás lenguajes de Flux.
 - 3D en los scripts, con FoxLite.
 - Ghost tapping propio y un input que toca siempre la nota correcta.

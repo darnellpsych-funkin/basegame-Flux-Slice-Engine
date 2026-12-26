@@ -49,13 +49,13 @@ class Project extends HXProject
    * The game's name on mobile. Used as the title for the game on the home screen.
    * Flux Slice: its own name, to tell it apart from the official app.
    */
-  static final TITLE_MOBILE:String = "Flux Slice";
+  static final TITLE_MOBILE:String = "SK Slice";
 
   /**
    * A package name used for identifying the app on various app stores.
    * Flux Slice: its own package, so it installs next to the official app (`me.funkin.fnf`) instead of clashing with it.
    */
-  static final PACKAGE_NAME:String = "com.darnellpsychfunkin.basegamefluxslice";
+  static final PACKAGE_NAME:String = "com.darnellpsychfunkin.basegameskslice";
 
   /**
    * The name of the generated executable file.
