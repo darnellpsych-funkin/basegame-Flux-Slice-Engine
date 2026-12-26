@@ -9,4 +9,5 @@ De dónde sale cada parte (todas MIT):
 - `bcn.cpp`: [Perfare/AssetStudio](https://github.com/Perfare/AssetStudio)
 - `fp16`: [Maratyszcza/FP16](https://github.com/Maratyszcza/FP16)
 
-De Flux Slice: `flux_textures.cpp`, `flux_textures.h` y `textures.xml` (el puente con el juego, y los formatos BC1, BC2 y BC3).
+De Flux Slice: `flux_textures.cpp`, `flux_textures.h` y `textures.xml` (el puente con el juego, y los formatos BC1, BC2 y BC3), y
+`flux_dxt.cpp` y `flux_dxt.h` (pasan las texturas a DXT con `../stb_dxt`).
