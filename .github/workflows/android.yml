@@ -176,7 +176,7 @@ jobs:
 
       - name: Compilar
         env:
-          HAXELIB_PATH: ${{ github.workspace }}/.haxelib
+          HAXEPATH: ${{ github.workspace }}/.haxelib # (hxcpp busca las librerías desde ahí)
         run: |
           haxelib run lime build android -release $SIN 2>&1 | tee /tmp/compilar.txt | grep -v "^ *- \|^Creating \|Warning :" | cut -c1-400
           exit ${PIPESTATUS[0]}
