@@ -749,7 +749,7 @@ class PsychConvert
 
     var background:String = PsychMods.string(json.weekBackground, '');
     var backgroundImage:String = 'menubackgrounds/menu_$background';
-    var hasBackground:Bool = background != '' && fs.rawExists(mod.file('images/$backgroundImage.png'));
+    var hasBackground:Bool = background != '' && fs.rawImage(mod.file('images/$backgroundImage')) != null;
 
     var data:LevelData = {
       version: LevelRegistry.LEVEL_DATA_VERSION,

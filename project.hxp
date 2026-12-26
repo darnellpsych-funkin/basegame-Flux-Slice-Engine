@@ -1231,6 +1231,8 @@ class Project extends HXProject
     configureFoxLite();
     // Mod shaders which don't compile are fixed (phones are stricter than PCs) instead of closing the game.
     addHaxeMacro("addMetadata('@:build(flux.shaders.FluxShaderMacro.build())', 'flixel.addons.display.FlxRuntimeShader')");
+    // Compressed textures (DDS and KTX) next to a PNG or instead of it.
+    addHaxeMacro("addMetadata('@:build(flux.textures.FluxTextureMacro.buildAssets())', 'openfl.utils.Assets')");
 
     if (isMobile())
     {

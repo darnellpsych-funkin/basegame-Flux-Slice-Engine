@@ -10,7 +10,7 @@ import haxe.macro.Expr.Field;
 class FluxShaderMacro
 {
   /**
-   * `@:build` de `flixel.addons.display.FlxRuntimeShader` (ver `configureFluxShaders` en `project.hxp`).
+   * `@:build` de `flixel.addons.display.FlxRuntimeShader` (ver `project.hxp`).
    */
   public static macro function build():Array<Field>
   {

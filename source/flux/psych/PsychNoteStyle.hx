@@ -2,6 +2,7 @@ package flux.psych;
 
 #if (FEATURE_PSYCH_MODS && sys)
 import flux.psych.PsychModFileSystem.PsychMod;
+import flux.textures.FluxTextures;
 import funkin.data.notestyle.NoteStyleData;
 import funkin.data.notestyle.NoteStyleRegistry;
 import funkin.play.notes.Strumline;
@@ -133,9 +134,10 @@ class PsychNoteStyle
       for (item in files)
       {
         var lower:String = item.toLowerCase();
-        if (lower == '$file.png') image = item.substr(0, item.length - 4);
+        var base:String = Path.withoutExtension(lower);
+        if (base == file && PsychMods.isImage(item)) image = Path.withoutExtension(item);
         // Las flechas pixeladas no llevan `.xml`: son una grilla.
-        if (lower == (pixel ? '${file}ends.png' : '$file.xml')) other = true;
+        if (pixel ? (base == '${file}ends' && PsychMods.isImage(item)) : lower == '$file.xml') other = true;
       }
       if (image != null && other) return dir == '' ? image : '$dir/$image';
     }
@@ -206,7 +208,7 @@ class PsychNoteStyle
   static function notes(fs:PsychModFileSystem, mod:PsychMod, skin:String, plain:Bool, assets:Dynamic):Void
   {
     var frames:Array<PsychSkinFrame> = readAtlas(fs.readText(mod.file('images/$skin.xml')));
-    var pictures:PsychSkinPictures = new PsychSkinPictures(fs, mod, 'images/$skin.png');
+    var pictures:PsychSkinPictures = new PsychSkinPictures(fs, mod, 'images/$skin');
 
     var heads:Array<Null<String>> = [for (color in COLORS) prefix(frames, ['${color}0', color + ' instance', color])];
     var bodies:Array<Null<String>> = [for (color in COLORS) prefix(frames, ['$color hold piece'])];
@@ -253,7 +255,7 @@ class PsychNoteStyle
    */
   static function pixelNotes(fs:PsychModFileSystem, mod:PsychMod, skin:String, plain:Bool, assets:Dynamic):Void
   {
-    var pictures:PsychSkinPictures = new PsychSkinPictures(fs, mod, 'images/$skin.png');
+    var pictures:PsychSkinPictures = new PsychSkinPictures(fs, mod, 'images/$skin');
     var size:Null<Point> = pictures.size();
     if (size == null) return;
     var width:Int = Std.int(size.x / 4);
@@ -291,7 +293,7 @@ class PsychNoteStyle
     var base:NoteStyle = NoteStyleRegistry.instance.fetchEntry('pixel') ?? NoteStyleRegistry.instance.fetchDefault();
     assets.noteStrumline = {assetPath: path, scale: 6, isPixel: true, offsets: base.getStrumlineOffsets(), data: strums};
 
-    var ends:PsychSkinPictures = new PsychSkinPictures(fs, mod, 'images/${skin}ENDS.png');
+    var ends:PsychSkinPictures = new PsychSkinPictures(fs, mod, 'images/${skin}ENDS');
     var endSize:Null<Point> = ends.size();
     if (endSize == null) return;
     var endWidth:Int = Std.int(endSize.x / 4);
@@ -397,7 +399,7 @@ class PsychNoteStyle
     if (scale <= 0) scale = 1;
 
     var path:String = 'default:$skin';
-    var pictures:PsychSkinPictures = new PsychSkinPictures(fs, mod, 'images/$skin.png');
+    var pictures:PsychSkinPictures = new PsychSkinPictures(fs, mod, 'images/$skin');
     if (!plain && config?.allowRGB != false && pictures.isColorCoded(frames, [for (lane in lanes) lane[0]]))
     {
       path = 'default:' + pictures.addPainted(frames, [for (i in 0...4) {color: ARROW_RGB[i], prefixes: lanes[i]}], [], assetName(mod, skin));
@@ -554,13 +556,15 @@ class PsychSkinPictures
   {
     this.fs = fs;
     this.mod = mod;
-    this.path = mod.file(path);
+    this.path = fs.rawImage(mod.file(path)) ?? mod.file('$path.png');
   }
 
   function picture():Null<BitmapData>
   {
     if (loaded != null) return loaded;
-    var image:Null<Image> = decode(fs.rawBytes(path));
+    var bytes:Null<Bytes> = fs.rawBytes(path);
+    // Para repintarlas hacen falta los puntos: una textura comprimida se abre sin la tarjeta de video.
+    var image:Null<Image> = path.toLowerCase().endsWith('.png') ? decode(bytes) : FluxTextures.open(bytes);
     return loaded = image == null ? null : BitmapData.fromImage(image);
   }
 
