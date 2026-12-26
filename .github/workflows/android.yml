@@ -180,14 +180,7 @@ jobs:
         run: |
           # El haxelib de Funkin guarda las carpetas en minúsculas, y el que viene con Haxe las busca con el nombre como está escrito
           [ -e .haxelib/FlxPartialSound ] || ln -s flxpartialsound .haxelib/FlxPartialSound
-          haxelib run lime build android -release $SIN 2>&1 | tee /tmp/compilar.txt | grep -v "^ *- \|^Creating \|Warning :" | cut -c1-400
-          exit ${PIPESTATUS[0]}
-
-      - name: Si falló, los errores
-        if: failure()
-        run: |
-          grep -n -i "error" /tmp/compilar.txt | head -60 || true
-          df -h /
+          bash .github/android/compilar.sh $SIN
 
       - name: Guardar lo compilado
         if: always()
