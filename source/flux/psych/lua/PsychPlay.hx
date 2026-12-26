@@ -117,6 +117,13 @@ class PsychPlay
 
   var curSection:Int = 0;
   var lastBeat:Int = 0;
+  var lastStep:Int = 0;
+
+  /**
+   * El paso y el compás que se están avisando a los scripts: pueden ser unos que ya pasaron (ver `stepHit`).
+   */
+  var countedStep:Null<Int> = null;
+  var countedBeat:Null<Int> = null;
   var cameraRate:Float = 1;
   var savedZoomRate:Float = 0;
   var camZoomingDecayValue:Float = 1;
@@ -387,6 +394,7 @@ class PsychPlay
     focus = new PsychFocus(this);
     curSection = 0;
     lastBeat = 0;
+    lastStep = 0;
     var first:Dynamic = chart.sectionAt(0);
     if (first != null) focus.target = PsychChart.focusOf(first);
 
@@ -1004,8 +1012,8 @@ class PsychPlay
   {
     return switch (funcToCall)
     {
-      case 'onStepHit': [Conductor.instance.currentStep];
-      case 'onBeatHit': [Conductor.instance.currentBeat];
+      case 'onStepHit': [countedStep ?? Conductor.instance.currentStep];
+      case 'onBeatHit': [countedBeat ?? Conductor.instance.currentBeat];
       case 'onSectionHit': [curSection];
       default: null;
     };
@@ -1126,28 +1134,57 @@ class PsychPlay
   }
 
   /**
+   * Los pasos que se pueden avisar tarde: más que eso no es un cuadro lento, es un salto en la canción.
+   */
+  static inline final MAX_LATE_STEPS:Int = 32;
+
+  /**
    * Como en Psych: primero `onBeatHit`, después `onStepHit` y al final `onSectionHit`, y nada de eso durante la
    * cuenta regresiva.
+   *
+   * Con el juego lento, un cuadro puede durar más de un paso. Psych se saltea los del medio, y un script que espera
+   * justo uno (`if curStep == 1679`) no hace nada: acá se avisan todos, en orden.
    */
   public function stepHit():Void
   {
     var conductor = Conductor.instance;
-    if (conductor.currentStep <= 0) return;
-    beatHit();
-    setOnScripts('curStep', conductor.currentStep);
-    callOnScripts('onStepHit');
+    var step:Int = conductor.currentStep;
+    if (step <= 0) return;
+    if (step > lastStep && step - lastStep <= MAX_LATE_STEPS)
+    {
+      for (late in lastStep + 1...step)
+        countStep(late, Math.floor(late / Constants.STEPS_PER_BEAT));
+    }
+    lastStep = step;
+    countStep(step, conductor.currentBeat);
 
     var section:Int = chart.currentIndex();
     if (section != curSection) sectionHit(section);
   }
 
+  function countStep(step:Int, beat:Int):Void
+  {
+    countBeat(beat);
+    countedStep = step;
+    countedBeat = beat;
+    setOnScripts('curStep', step);
+    callOnScripts('onStepHit');
+    countedStep = countedBeat = null;
+  }
+
   public function beatHit():Void
   {
-    var beat:Int = Conductor.instance.currentBeat;
+    countBeat(Conductor.instance.currentBeat);
+  }
+
+  function countBeat(beat:Int):Void
+  {
     if (beat == lastBeat || beat < 0) return;
     lastBeat = beat;
+    countedBeat = beat;
     setOnScripts('curBeat', beat);
     callOnScripts('onBeatHit');
+    countedBeat = null;
   }
 
   function sectionHit(index:Int):Void
@@ -1816,8 +1853,8 @@ class PsychPlay
       case 'instakillOnMiss' | 'guitarHeroSustains' | 'transitioning' | 'seenCutscene':
         // Lo que guardó el script (setMember).
         variables.exists(name) ? variables.get(name) : false;
-      case 'curBeat': Conductor.instance.currentBeat;
-      case 'curStep': Conductor.instance.currentStep;
+      case 'curBeat': countedBeat ?? Conductor.instance.currentBeat;
+      case 'curStep': countedStep ?? Conductor.instance.currentStep;
       case 'curSection': curSection;
       case 'curDecBeat': Conductor.instance.currentBeatTime;
       case 'curDecStep': Conductor.instance.currentStepTime;
