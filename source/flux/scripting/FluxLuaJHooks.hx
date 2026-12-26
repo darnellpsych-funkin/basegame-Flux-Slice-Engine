@@ -110,7 +110,7 @@ class FluxLuaJHooks
 
 	/** Para los `.luajxx`: el modchart de la canción. */
 	public static function modchart():Dynamic
-		throw 'basegame Flux Slice todavía no tiene modcharts';
+		throw 'basegame SK Slice todavía no tiene modcharts';
 
 	public static function easeOf(name:String):Dynamic
 		return PsychLuaUtils.getTweenEaseByString(name);

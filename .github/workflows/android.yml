@@ -1,4 +1,4 @@
-# Arma el APK de basegame Flux Slice Engine y lo deja en un release en borrador.
+# Arma el APK de basegame SK Slice Engine y lo deja en un release en borrador.
 #
 # El borrador solo lo ve quien puede escribir en el repositorio. No se sube como artefacto de Actions, porque esos los puede bajar cualquiera
 # y el APK lleva adentro las imágenes y la música del juego original, que su licencia no deja publicar.
@@ -188,8 +188,9 @@ jobs:
 
       - name: Revisar el APK
         run: |
+          . .github/release/datos.sh
           mkdir -p salida
-          cp export/release/android/bin/app/build/outputs/apk/release/*.apk salida/basegame-Flux-Slice-Engine-android.apk
+          cp export/release/android/bin/app/build/outputs/apk/release/*.apk "salida/$ARCHIVO-android.apk"
           ls -la salida
           H="$ANDROID_HOME/build-tools/36.0.0"
           "$H/aapt2" dump badging salida/*.apk | grep -E "^package|sdkVersion|native-code|application-label:" 
