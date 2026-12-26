@@ -6,7 +6,7 @@ foto() {
 }
 vivo() { adb shell pidof $PKG > /dev/null; }
 abrir() { adb shell am start -n $PKG/.MainActivity > /dev/null 2>&1; sleep 1; PIDS="$PIDS $(adb shell pidof $PKG | tr -d '\r')"; echo "$(date +%T) abierto: $PIDS"; }
-tocar() { adb shell input tap $1 $2; sleep ${3:-4}; }
+tocar() { adb shell input swipe $1 $2 $1 $2 130; sleep ${3:-4}; }
 preparar() {
   adb shell getprop ro.product.cpu.abilist; adb shell getprop ro.build.version.release
   adb shell settings put global window_animation_scale 0; adb shell svc power stayon true; adb shell input keyevent 82
