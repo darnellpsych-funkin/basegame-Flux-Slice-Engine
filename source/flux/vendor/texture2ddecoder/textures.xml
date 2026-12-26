@@ -1,0 +1,23 @@
+<xml>
+	<!--
+		texture2ddecoder (licencia MIT) compilado dentro del juego: abre las texturas comprimidas que la tarjeta de video no lee.
+		Lo incluye flux.textures.FluxTextureDecoder con @:buildXml (ver flux/textures/FluxTextureMacro.hx).
+	-->
+	<files id="flux_textures" dir="${FLUX_TEXTURES_PATH}">
+		<compilerflag value="-I${FLUX_TEXTURES_PATH}" />
+		<compilerflag value="-D_CRT_SECURE_NO_WARNINGS" if="windows" unless="mingw" />
+		<compilerflag value="${ABI}" if="windows ABI" unless="mingw" />
+		<file name="flux_textures.cpp"><depend name="${FLUX_TEXTURES_PATH}flux_textures.h" /></file>
+		<file name="astc.cpp" />
+		<file name="bcn.cpp" />
+		<file name="etc.cpp" />
+	</files>
+
+	<files id="haxe">
+		<compilerflag value="-I${FLUX_TEXTURES_PATH}" />
+	</files>
+
+	<target id="haxe">
+		<files id="flux_textures" />
+	</target>
+</xml>
