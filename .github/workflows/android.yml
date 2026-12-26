@@ -178,6 +178,8 @@ jobs:
         env:
           HAXEPATH: ${{ github.workspace }}/.haxelib # (hxcpp busca las librerías desde ahí)
         run: |
+          # El haxelib de Funkin guarda las carpetas en minúsculas, y el que viene con Haxe las busca con el nombre como está escrito
+          [ -e .haxelib/FlxPartialSound ] || ln -s flxpartialsound .haxelib/FlxPartialSound
           haxelib run lime build android -release $SIN 2>&1 | tee /tmp/compilar.txt | grep -v "^ *- \|^Creating \|Warning :" | cut -c1-400
           exit ${PIPESTATUS[0]}
 
