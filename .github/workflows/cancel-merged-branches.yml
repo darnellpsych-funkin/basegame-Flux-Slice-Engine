@@ -11,7 +11,8 @@ on:
 jobs:
 
   cancel_stuff:
-    if: github.event.pull_request.merged == true
+    # Flux Slice: it runs on The Funkin' Crew's own machines
+    if: github.repository_owner == 'FunkinCrew' && github.event.pull_request.merged == true
     runs-on: build-set
     permissions:
       actions: write
