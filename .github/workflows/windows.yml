@@ -6,11 +6,6 @@ name: Windows
 
 on:
   workflow_dispatch:
-    inputs:
-      etiqueta:
-        description: 'Nombre del release (si ya hay uno en borrador con ese nombre, se reemplazan sus archivos)'
-        type: string
-        default: ''
   push:
     branches: [ windows ]
 
@@ -117,5 +112,4 @@ jobs:
       - name: Release en borrador
         env:
           GH_TOKEN: ${{ github.token }}
-          ETIQUETA: ${{ inputs.etiqueta }}
-        run: bash .github/pc/publicar.sh export/release/windows/bin "${ETIQUETA:-pc-$(date +%Y-%m-%d)}"
+        run: bash .github/pc/publicar.sh export/release/windows/bin
