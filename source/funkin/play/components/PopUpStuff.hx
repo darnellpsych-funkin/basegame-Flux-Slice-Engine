@@ -30,6 +30,7 @@ class PopUpStuff extends FlxTypedGroup<FunkinSprite>
 
   public function displayRating(daRating:Null<String>)
   {
+    if (!flux.options.SKOptions.ratings) return; // Flux Slice: SK Options
     #if FEATURE_PSYCH_LUA
     // Flux Slice: los scripts de Psych pueden esconderlo.
     if (!flux.psych.lua.PsychPlay.shows('showRating')) return;
@@ -76,6 +77,7 @@ class PopUpStuff extends FlxTypedGroup<FunkinSprite>
 
   public function displayCombo(combo:Int = 0):Void
   {
+    if (!flux.options.SKOptions.comboNumbers) return; // Flux Slice: SK Options
     #if FEATURE_PSYCH_LUA
     if (!flux.psych.lua.PsychPlay.shows('showComboNum')) return;
     #end

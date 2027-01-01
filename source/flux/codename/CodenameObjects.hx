@@ -9,6 +9,7 @@ import flixel.math.FlxPoint;
 import flixel.math.FlxPoint.FlxCallbackPoint;
 import flixel.text.FlxText;
 import flixel.util.FlxColor;
+import flux.options.SKOptions;
 import flux.psych.PsychModFileSystem;
 import flux.psych.PsychMods;
 import flux.psych.lua.PsychFields;
@@ -572,8 +573,10 @@ class CodenameOptions extends PsychStaticView
       case 'camZoomOnBeat': Preferences.zoomCamera;
       case 'framerate': Preferences.framerate;
       case 'autoPause': Preferences.autoPause;
-      case 'antialiasing' | 'colorHealthBar' | 'splashesEnabled' | 'gameplayShaders' | 'week6PixelPerfect' | 'naughtyness' | 'streamedMusic' | 'streamedVocals'
-        | 'gpuOnlyBitmaps': true;
+      case 'antialiasing': SKOptions.antialiasing;
+      case 'splashesEnabled': SKOptions.noteSplashes;
+      case 'gameplayShaders': SKOptions.shaders;
+      case 'colorHealthBar' | 'week6PixelPerfect' | 'naughtyness' | 'streamedMusic' | 'streamedVocals' | 'gpuOnlyBitmaps': true;
       case 'lowMemoryMode' | 'devMode' | 'betaUpdates' | 'intensiveBlur' | 'charterEnablePlaytestScripts': false;
       case 'quality': 1;
       case 'songOffset' | 'noteOffset': 0.0;

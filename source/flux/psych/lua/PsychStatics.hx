@@ -2,6 +2,7 @@ package flux.psych.lua;
 
 #if FEATURE_PSYCH_LUA
 import flux.input.FluxInput;
+import flux.options.SKOptions;
 import flux.psych.lua.PsychFields.PsychStaticView;
 import funkin.play.GameOverSubState;
 import funkin.play.PlayState;
@@ -103,12 +104,12 @@ class PsychPrefsView extends PsychStaticView
       case 'showFPS': false;
       case 'flashing': Preferences.flashingLights;
       case 'autoPause': Preferences.autoPause;
-      case 'antialiasing': true;
+      case 'antialiasing': SKOptions.antialiasing;
       case 'noteSkin': 'Default';
       case 'splashSkin': 'Psych';
-      case 'splashAlpha': 0.6;
+      case 'splashAlpha': SKOptions.noteSplashes ? 0.6 : 0.0;
       case 'lowQuality': false;
-      case 'shaders': true;
+      case 'shaders': SKOptions.shaders;
       case 'cacheOnGPU': true;
       case 'framerate': Preferences.framerate;
       case 'camZooms': Preferences.zoomCamera;

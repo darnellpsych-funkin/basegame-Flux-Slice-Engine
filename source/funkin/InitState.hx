@@ -75,6 +75,10 @@ class InitState extends FlxState
     // Flixel has already loaded the save data, so we can just use it.
     Preferences.init();
 
+    // Flux Slice: las opciones de SK Options.
+    flux.options.SKOptions.load();
+    FlxG.signals.preStateSwitch.add(funkin.graphics.FunkinCamera.forgetDrawn);
+
     // Load controls from save data.
     PlayerSettings.init();
 
