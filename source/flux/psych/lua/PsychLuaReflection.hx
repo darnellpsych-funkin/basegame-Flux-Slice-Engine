@@ -151,7 +151,7 @@ class PsychLuaReflection
       }
       else if (Std.isOfType(groupOrArray, PsychGroup))
       {
-        luaTrace('addToGroup: $group is not a real group in Flux Slice.', false, false, FlxColor.RED);
+        luaTrace('addToGroup: $group is not a real group in SK Slice.', false, false, FlxColor.RED);
       }
       else
       {

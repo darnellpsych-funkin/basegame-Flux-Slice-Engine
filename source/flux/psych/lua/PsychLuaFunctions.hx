@@ -848,7 +848,7 @@ class PsychLuaFunctions
       return (FlxColor.BLACK : Int);
     });
     add("startDialogue", function(dialogueFile:String, ?music:String = null) {
-      luaTrace('startDialogue: los diálogos de Psych todavía no están en Flux Slice.', false, false, FlxColor.RED);
+      luaTrace('startDialogue: los diálogos de Psych todavía no están en SK Slice.', false, false, FlxColor.RED);
       game?.continueAfterCutscene();
       return false;
     });

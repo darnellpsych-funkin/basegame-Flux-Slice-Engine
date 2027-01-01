@@ -25,4 +25,4 @@ Este es un fork de su código (licencia Apache 2.0), de joaquinalonso (darnellps
 No es la versión oficial. Las imágenes, la música y los sonidos del juego son de The Funkin' Crew y su licencia no permite publicarlos:
 este APK es para probar el engine, no para subirlo a otros sitios.
 Los créditos de las librerías están en el README del repositorio:
-https://github.com/darnellpsych-funkin/basegame-Flux-Slice-Engine
+https://github.com/darnellpsych-funkin/basegame-SK-Slice-Engine
