@@ -887,7 +887,7 @@ class PsychPlay
     globals.set('noteSkinPostfix', '');
     globals.set('splashSkin', 'Psych');
     globals.set('splashSkinPostfix', '');
-    globals.set('splashAlpha', 0.6);
+    globals.set('splashAlpha', flux.options.SKOptions.noteSplashes ? 0.6 : 0.0);
     return globals;
   }
 

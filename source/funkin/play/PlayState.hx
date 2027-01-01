@@ -1241,6 +1241,9 @@ class PlayState extends MusicBeatSubState
     if (health > Constants.HEALTH_MAX) health = Constants.HEALTH_MAX;
     if (health < Constants.HEALTH_MIN) health = Constants.HEALTH_MIN;
 
+    // Flux Slice: SK Options > "Fondo y personajes". Las escenas se ven igual.
+    if (!flux.options.SKOptions.world) camGame.visible = isInCutscene;
+
     var decayRate:Float = 0.95;
     var dt:Float = elapsed * 60; //
 
@@ -1498,6 +1501,7 @@ class PlayState extends MusicBeatSubState
 
     isGameOverState = true;
     shouldSubstatePause = true;
+    if (!flux.options.SKOptions.world) camGame.visible = true; // Flux Slice: el game over se dibuja en la misma cámara
     // Transition to the game over substate.
     var gameOverSubState = new GameOverSubState({
       isChartingMode: isChartingMode,

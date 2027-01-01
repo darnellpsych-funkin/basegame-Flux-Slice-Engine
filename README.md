@@ -76,9 +76,33 @@ solo quienes pueden escribir en el repositorio, porque llevan las imágenes y la
 Para compilar el APK en una PC está la [guía para celulares](docs/COMPILING_MOBILE.md); las opciones que usa el de GitHub están en
 `.github/workflows/android.yml`.
 
+## SK Options
+
+*Options > SK Options* junta las opciones propias de este engine. Todas empiezan como el juego original.
+
+| Opción | Qué hace |
+| --- | --- |
+| Ghost Tapping | Tocar sin una nota para tocar no castiga. |
+| Splashes de notas | El destello de las flechas al pegar una nota muy bien. |
+| Splashes de holds | El brillo de las flechas mientras mantienes una nota larga. |
+| Calificaciones | Los "Sick!", "Good", "Bad" y "Shit". |
+| Numeros de combo | Los números del combo. |
+| Psych Mods View | Los mods de Psych Engine en 16:9 y con las flechas donde las pone Psych. |
+| Fondo y personajes | Apagada, en las canciones solo se ven las flechas y la barra de vida. **Es la que más ayuda en una computadora o un teléfono lento.** Las escenas y el game over se ven igual. |
+| Shaders | Los efectos de color y de pantalla de las canciones. |
+| Antialiasing | Suaviza los bordes de los dibujos. |
+| Mezclas rapidas | Cambia las mezclas de colores que la placa de video no sabe hacer sola (`OVERLAY`, `DARKEN`...) por la más parecida de las que sí. Con las otras, el juego dibuja la pantalla entera otra vez por cada objeto que las usa. |
+
+Además, sin ninguna opción:
+
+- Las cámaras ya no reservan tres texturas del tamaño de la pantalla cada una desde el principio, sino solo si un
+  objeto las necesita. En una canción hay siete cámaras: son unos 77 MB menos de memoria de video.
+- Los personajes y las imágenes que se cargan antes de tiempo (`alpha = 0.00001`) se dibujan una sola vez, no en
+  todos los cuadros.
+
 ## Input de SK Slice
 
-- **Ghost tapping propio** (opción "Ghost Tapping" en Preferencias, activada por defecto): tocar una
+- **Ghost tapping propio** (*Options > SK Options > Ghost Tapping*, activado por defecto): tocar una
   flecha que no tiene una nota para tocar no castiga nada (ni vida, ni puntaje, ni sonido o animación de
   fallo, y las voces siguen sonando). Funciona igual en PC y en móvil; sin la opción queda como el
   juego original.
@@ -147,7 +171,7 @@ en Psych, y aparece en la lista de mods junto a los de V-Slice. Funciona donde e
   y también andan las pixeladas (`pixelUI/`).
 - **Vista de Psych:** las canciones de los mods de Psych se ven en 16:9 y con las flechas donde las pone Psych,
   que es para lo que están hechos sus scripts. En el teléfono, si los controles son las flechas grandes, en estas
-  canciones se toca con los cuatro carriles. Se apaga en *Options > Preferences > Psych Mods View*.
+  canciones se toca con los cuatro carriles. Se apaga en *Options > SK Options > Psych Mods View*.
 - **Shaders:** si un shader del mod no compila, se arregla solo. Los que se escriben en la PC casi nunca compilan
   en el teléfono, que es más estricto (enteros donde van decimales, valores fuera de las funciones, `#version`...).
   Si ni así funciona, el objeto se dibuja sin el efecto y sale un aviso, en vez de cerrarse el juego. Sirve para

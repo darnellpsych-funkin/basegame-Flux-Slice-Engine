@@ -8,6 +8,7 @@ import flixel.graphics.frames.FlxFrame;
 import flixel.math.FlxMatrix;
 import flixel.math.FlxRect;
 import flixel.system.FlxAssets.FlxShader;
+import flux.options.SKOptions;
 import funkin.graphics.framebuffer.FixedBitmapData;
 import funkin.graphics.shaders.RuntimeCustomBlendShader;
 import openfl.display.OpenGLRenderer;
@@ -99,11 +100,13 @@ class FunkinCamera extends FlxCamera
    */
   public var crossCameraBlending:Bool;
 
-  var _blendShader:RuntimeCustomBlendShader;
-  var _backgroundFrame:FlxFrame;
-  var _blendRenderTexture:RenderTexture;
-  var _backgroundRenderTexture:RenderTexture;
-  var _cameraTexture:FixedBitmapData;
+  // Flux Slice: todo esto se crea la primera vez que la cámara dibuja una mezcla que lo necesita (`createBlendTextures`). Antes
+  // lo tenían todas las cámaras desde el principio: tres texturas del tamaño de la pantalla cada una, casi siempre sin usar.
+  @:nullSafety(Off) var _blendShader:RuntimeCustomBlendShader = null;
+  @:nullSafety(Off) var _backgroundFrame:FlxFrame = null;
+  @:nullSafety(Off) var _blendRenderTexture:RenderTexture = null;
+  @:nullSafety(Off) var _backgroundRenderTexture:RenderTexture = null;
+  @:nullSafety(Off) var _cameraTexture:FixedBitmapData = null;
   var _cameraMatrix:FlxMatrix;
 
   @:nullSafety(Off)
@@ -113,6 +116,43 @@ class FunkinCamera extends FlxCamera
 
     this.id = id;
 
+    _cameraMatrix = new FlxMatrix();
+
+    crossCameraBlending = false;
+  }
+
+  /**
+   * Con menos opacidad que esto, ningún punto de la pantalla cambia de color (la mitad de 1/255).
+   */
+  static inline final INVISIBLE:Float = 0.00196;
+
+  /**
+   * Las imágenes que ya se dibujaron invisibles una vez, por su nombre.
+   */
+  static var drawnInvisible:Map<String, Bool> = [];
+
+  static function alreadyDrawn(frame:Null<FlxFrame>):Bool
+  {
+    var key:Null<String> = frame?.parent?.key;
+    if (key == null) return false;
+    if (drawnInvisible.exists(key)) return true;
+    drawnInvisible.set(key, true);
+    return false;
+  }
+
+  /**
+   * Al cambiar de pantalla el juego borra las imágenes que no usa: la próxima vez hay que volver a prepararlas.
+   */
+  public static function forgetDrawn():Void
+  {
+    drawnInvisible.clear();
+  }
+
+  @:nullSafety(Off)
+  function createBlendTextures():Void
+  {
+    if (_cameraTexture != null) return;
+
     _backgroundFrame = new FlxFrame(new FlxGraphic('', null));
     _backgroundFrame.frame = new FlxRect();
 
@@ -121,21 +161,46 @@ class FunkinCamera extends FlxCamera
     _backgroundRenderTexture = new RenderTexture(this.width, this.height);
     _blendRenderTexture = new RenderTexture(this.width, this.height);
 
-    _cameraMatrix = new FlxMatrix();
     _cameraTexture = FixedBitmapData.create(this.width, this.height);
+  }
 
-    crossCameraBlending = false;
+  @:nullSafety(Off)
+  override function render():Void
+  {
+    // Flux Slice: SK Options > "Shaders". Los filtros de la cámara también son shaders.
+    var enabled:Bool = filtersEnabled;
+    if (SKOptions.withoutShaders()) filtersEnabled = false;
+    super.render();
+    filtersEnabled = enabled;
   }
 
   override function drawPixels(?frame:FlxFrame, ?pixels:BitmapData, matrix:FlxMatrix, ?transform:ColorTransform, ?blend:BlendMode, ?smoothing:Bool = false,
       ?shader:FlxShader):Void
   {
+    // Flux Slice: lo que casi no tiene opacidad no se ve, pero la placa de video lo dibuja igual. Lo usan los personajes y las
+    // imágenes que se cargan antes de tiempo (`alpha = 0.00001`): se dibujan una sola vez, para que su imagen ya esté lista.
+    if (transform != null && transform.alphaMultiplier < INVISIBLE && transform.alphaOffset <= 0 && shader == null && alreadyDrawn(frame)) return;
+
+    // Flux Slice: SK Options
+    if (SKOptions.changesDrawing)
+    {
+      if (!SKOptions.antialiasing) smoothing = false;
+      if (SKOptions.withoutShaders()) shader = null;
+    }
+
     var shouldUseShader:Bool = (!hasKhronosExtension && KHR_BLEND_MODES.contains(blend)) || SHADER_REQUIRED_BLEND_MODES.contains(blend);
+    if (shouldUseShader && SKOptions.fastBlends)
+    {
+      blend = SKOptions.fastBlend(blend);
+      if (blend == null) return;
+      shouldUseShader = false;
+    }
 
     // Fallback to the shader implementation if the device doesn't support `KHR_blend_equation_advanced`, or if
     // the specified blend mode requires the shader.
     if (shouldUseShader)
     {
+      createBlendTextures();
       if (crossCameraBlending)
       {
         var camerasUnderneath:Array<FlxCamera> = FlxG.cameras.list.copy();
@@ -284,6 +349,8 @@ class FunkinCamera extends FlxCamera
   {
     super.destroy();
 
+    // (Flux Slice: si no hicieron falta, no hay nada que borrar.)
+    if (_cameraTexture == null) return;
     _blendRenderTexture.destroy();
     _backgroundRenderTexture.destroy();
 
