@@ -24,7 +24,7 @@ This game was made with love to Newgrounds and its community. Extra love to Tom 
 
 Antes se llamaba **basegame Flux Slice Engine**. Es el mismo engine: los mods, los `.flux` y todo lo demás siguen igual.
 
-Fork del juego base de **Friday Night Funkin' 0.8.7** (The Funkin' Crew) de la familia Flux Engine.
+Fork del juego base de **Friday Night Funkin' 0.8.7** (The Funkin' Crew) de la familia SKEngine.
 El juego queda igual que el original y se le agregan cosas extra. Lo que se agrega está en `source/flux/`,
 y los cambios en el código del juego están marcados con `// Flux Slice:`, el nombre de antes.
 
@@ -35,8 +35,8 @@ No uses el botón "Download ZIP" de GitHub: el ZIP no trae `assets` ni `art` (so
 el SDK de Windows 10/11):
 
 ```
-git clone https://github.com/darnellpsych-funkin/basegame-Flux-Slice-Engine.git
-cd basegame-Flux-Slice-Engine
+git clone https://github.com/darnellpsych-funkin/basegame-SK-Slice-Engine.git
+cd basegame-SK-Slice-Engine
 git submodule update --init --recursive
 haxelib --global git haxelib https://github.com/FunkinCrew/haxelib.git
 haxelib --global git hmm https://github.com/FunkinCrew/hmm.git
@@ -201,7 +201,7 @@ de Psych Engine 1.0.4 sobre el juego base:
 
 ### Scripts Luau (.luau) y Luau clásico (.luauc)
 
-Luau (el Lua de Roblox) viene compilado dentro del juego (en PC y en móvil), como en Flux Engine:
+Luau (el Lua de Roblox) viene compilado dentro del juego (en PC y en móvil), como en SKEngine:
 
 - **`.luau`:** se cargan en los mismos lugares que los `.lua` y reciben las mismas llamadas, pero como el
   HScript de Psych: `goodNoteHit(note)`, `opponentNoteHit(note)`, `noteMiss(note)` y `onSpawnNote(note)`
@@ -223,7 +223,7 @@ Luau (el Lua de Roblox) viene compilado dentro del juego (en PC y en móvil), co
   `game:addBehindGF(spr)`...) y los objetos del juego base también (`game.boyfriend.curCharacter`,
   `note.noteData`, `note.mustPress`, `strum.direction`...). Tienen las clases de Psych (`PlayState`,
   `Paths`, `Conductor`, `ClientPrefs`, `FlxColor`, `Countdown`...), las de Flixel y OpenFL, y las
-  funciones del HScript de Psych y de Flux: `setVar`/`getVar`, `debugPrint`, `getModSetting`,
+  funciones del HScript de Psych y de SKEngine: `setVar`/`getVar`, `debugPrint`, `getModSetting`,
   `getProperty`/`setProperty`, `keyJustPressed`, `createGlobalCallback`, `tween`, `timer`, `makeSprite`,
   `makeText`, `playSound`, `cameraShake`, `importScript`... Luau además trae `task.wait`/`task.delay`,
   `require('scripts/util')`, `import('funkin.play.PlayState')`, `print` y los tipos de Roblox (`Color3`,
@@ -232,7 +232,7 @@ Luau (el Lua de Roblox) viene compilado dentro del juego (en PC y en móvil), co
   LuaJIT, con lo extra de Luau (`task.wait`, `continue`, `+=`...). Las listas llegan como tablas, y `bit`
   y `unpack` funcionan como en LuaJIT. También se pueden cargar con `addLuaScript('scripts/algo.luauc')`.
 
-### HScript de Psych (.hx) y los demás lenguajes de Flux
+### HScript de Psych (.hx) y los demás lenguajes de SKEngine
 
 Van en los mismos lugares que los `.lua` y reciben las mismas llamadas, pero del lado de HScript, como en
 Psych: `goodNoteHit(note)`, `opponentNoteHit(note)` y las demás reciben la nota. Están en PC y en móvil, y
@@ -254,7 +254,7 @@ no hay que instalar nada: vienen con el código (`source/flux/vendor` y `source/
 | EScript | `.escript` | [EScript](https://github.com/EScript/EScript) de Claudius Jähn, hecho de cero en Haxe | `runEScript` |
 | MScript | `.mscript` | [mscript](https://github.com/chrisrink10/mscript) de Chris Rink, hecho de cero en Haxe | `runMScript` |
 | GDScript | `.gd` | El lenguaje de [Godot Engine](https://godotengine.org), hecho de cero en Haxe. También en los mods de V-Slice y en los menús (ver [GDScript](#gdscript-gd-y-gdg)) | `runGDScript` |
-| Visual Script | `.vscript` | Nodos conectados en el editor de Flux Engine, basado en [VisualScriptEngine](https://github.com/kovacsv/VisualScriptEngine) de Viktor Kovacs | |
+| Visual Script | `.vscript` | Nodos conectados en el editor de SKEngine, basado en [VisualScriptEngine](https://github.com/kovacsv/VisualScriptEngine) de Viktor Kovacs | |
 | ZS Script | `.zs` | El de [ZS Engine](https://github.com/SuperHero2010/FNF-ZSEngine): pasa a Lua y es un script de Lua más (`addLuaScript`...) | |
 
 ```haxe
@@ -285,9 +285,9 @@ function goodNoteHit(note) {
   `setFluxScriptVar`, `callOnFluxScripts` y `setOnFluxScripts`.
 - En TScript, FScript, EScript y MScript, `onBeatHit`, `onStepHit` y `onSectionHit` reciben además el número:
   `func onBeatHit(beat) { ... }`.
-- Los `.vscript` se hacen en el editor de Visual Script de Flux Engine y acá se pueden jugar.
+- Los `.vscript` se hacen en el editor de Visual Script de SKEngine y acá se pueden jugar.
 - Cómo se escribe cada uno está en el
-  [README de Flux Engine](https://github.com/darnellpsych-funkin/FNF-FluxEngine#readme).
+  [README de SKEngine](https://github.com/darnellpsych-funkin/FNF-SKEngine#readme).
 
 ### 3D con FoxLite
 
@@ -337,7 +337,7 @@ end
 **Formas**: `make3DShape(nombre, escena, forma, ancho, alto, color o imagen, repetir, lados)`, con `'sphere'`, `'cylinder'`, `'cone'`,
 `'torus'` o `'capsule'`.
 
-**Física**: gravedad, un piso, y cajas y pelotas que chocan y rebotan. Es propia de Flux y anda también en el celular.
+**Física**: gravedad, un piso, y cajas y pelotas que chocan y rebotan. Es propia de SKEngine y anda también en el celular.
 
 ```lua
 add3DPhysics('escena', 9.8, 0)                    -- cuánto cae todo, y la altura del piso (false: sin piso)
@@ -365,7 +365,7 @@ addLuaSprite('suelo', false)
 ```
 
 **En LuaJ** (también en los mods de V-Slice), todo eso se escribe con objetos. Está explicado en
-[el README de LuaJ](https://github.com/darnellpsych-funkin/luaj#3d), y hay un ejemplo completo: [`mundo3d.luaj`](https://github.com/darnellpsych-funkin/FNF-FluxEngine/blob/main/docs/flux-examples/mundo3d.luaj).
+[el README de LuaJ](https://github.com/darnellpsych-funkin/luaj#3d), y hay un ejemplo completo: [`mundo3d.luaj`](https://github.com/darnellpsych-funkin/FNF-SKEngine/blob/main/docs/flux-examples/mundo3d.luaj).
 
 ```lua
 local mundo = escena3D {fondo = '182848', camara = {0, 3, 9, mira = {0, 1, 0}}}
@@ -385,7 +385,7 @@ pelota:empujar(0, 5, 0)
   hay que pasarlos antes con Blender.
 - No están las sombras de Away3D, los efectos de los materiales (`addMethod`), los `Segment` ni los animadores. Si un script usa algo
   que falta, sale en la pantalla.
-- Ejemplo: [`flx3d.hx`](https://github.com/darnellpsych-funkin/FNF-FluxEngine/blob/main/docs/flux-examples/flx3d.hx).
+- Ejemplo: [`flx3d.hx`](https://github.com/darnellpsych-funkin/FNF-SKEngine/blob/main/docs/flux-examples/flx3d.hx).
 
 **Todavía no:** diálogos, crear notas desde un script (`new Note(...)`), skins de notas y splashes del mod
 (salvo la imagen de las notas con `texture`), la barra de tiempo (el juego base no tiene) y los archivos
@@ -422,7 +422,7 @@ algo que falta, sale en la pantalla y la canción sigue.
 
 ## LuaJ (.luaj, .luajx y .luajg)
 
-[LuaJ](https://github.com/darnellpsych-funkin/luaj) es el Lua de Flux: tiene las funciones del Lua de Psych, los objetos del juego
+[LuaJ](https://github.com/darnellpsych-funkin/luaj) es el Lua de SKEngine: tiene las funciones del Lua de Psych, los objetos del juego
 directo y una sintaxis más corta. Funciona en **los mods de V-Slice y en los de Psych**, en PC y en móvil, sin instalar nada.
 
 ```lua
@@ -515,7 +515,7 @@ func _good_note_hit(nota):
 - Los errores salen en la pantalla, en español y con la línea. Como los `.luaj`, no están encerrados: instala mods
   de gente en la que confíes.
 
-Todo está explicado en el [README de Flux Engine](https://github.com/darnellpsych-funkin/FNF-FluxEngine#gdscript-gd),
+Todo está explicado en el [README de SKEngine](https://github.com/darnellpsych-funkin/FNF-SKEngine#gdscript-gd),
 con ejemplos.
 
 ## Créditos de SK Slice
@@ -540,7 +540,7 @@ con ejemplos.
   **hscript** (Haxe Foundation, MIT), **RuleScript** (Kriptel, MIT), **NXScript** (Elizabeth "Niz"
   Barrera, Apache 2.0), **SScript** (ThomasDarkson, Apache 2.0), **hscript-improved** (Codename Crew,
   sobre el hscript de Nicolas Cannasse, MIT) y **hscript-plus** (Dlean Jeans, MIT). Los cambios para el
-  juego base están marcados con `Flux Slice` o `Flux Engine` en el código.
+  juego base están marcados con `Flux Slice` o `Flux Engine` en el código, los nombres de antes.
 - **Los lenguajes hechos de cero en Haxe** (`source/flux/langs`), siguiendo el código y la documentación de sus
   autores: **TScript** (Tobias Glasmachers, MIT), **TScript clásico**
   (Kevery), **FScript** (Magnus Opera, MIT), **EScript** (Claudius Jähn, MIT), **mscript** (Chris Rink,

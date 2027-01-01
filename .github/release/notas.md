@@ -6,7 +6,7 @@
 **Qué trae**
 - Mods de V-Slice, de Psych Engine y de Codename Engine, sin convertir nada: con sus flechas, sus shaders y sus scripts.
 - Texturas comprimidas en los mods (`.dds`, `.ktx`, `.ktx2` y `.astc`), que ocupan mucha menos memoria. Las de teléfono también sirven en la PC.
-- Scripts en Lua, Luau, LuaJ, HScript, GDScript y los demás lenguajes de Flux.
+- Scripts en Lua, Luau, LuaJ, HScript, GDScript y los demás lenguajes de SKEngine.
 - 3D en los scripts, con FoxLite.
 - Ghost tapping propio y un input que toca siempre la nota correcta.
 
